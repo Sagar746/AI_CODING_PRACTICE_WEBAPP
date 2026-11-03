@@ -208,6 +208,10 @@ tempCodeRunnerFile.py
 # Node.js dependencies
 node_modules/
 
+# Local SQLite database
+backend/*.db
+backend/*.db-*
+
 # Ruff stuff:
 .ruff_cache/
 

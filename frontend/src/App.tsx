@@ -1,11 +1,44 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
 
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+
 function App() {
   const [count, setCount] = useState(0)
+  const [databaseStatus, setDatabaseStatus] = useState<
+    'checking' | 'connected' | 'offline'
+  >('checking')
+
+  useEffect(() => {
+    let isMounted = true
+
+    fetch(`${API_URL}/health`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Health check failed with status ${response.status}`)
+        }
+        return response.json()
+      })
+      .then((health: { database?: string }) => {
+        if (isMounted) {
+          setDatabaseStatus(
+            health.database === 'connected' ? 'connected' : 'offline',
+          )
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setDatabaseStatus('offline')
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   return (
     <>
@@ -16,11 +49,20 @@ function App() {
           <img src={viteLogo} className="vite" alt="Vite logo" />
         </div>
         <div>
-          <h1>Get started</h1>
+          <h1>AI Coding Practice</h1>
           <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+            Practice Python with AI-generated exercises and instant feedback.
           </p>
         </div>
+        <p
+          className={`database-status database-status--${databaseStatus}`}
+          role="status"
+        >
+          <span aria-hidden="true">●</span>{' '}
+          {databaseStatus === 'checking' && 'Checking database connection...'}
+          {databaseStatus === 'connected' && 'SQLite database connected'}
+          {databaseStatus === 'offline' && 'Backend database unavailable'}
+        </p>
         <button
           type="button"
           className="counter"
