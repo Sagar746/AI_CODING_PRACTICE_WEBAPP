@@ -15,6 +15,23 @@ The project is split into two independently runnable applications:
 | Backend API | FastAPI + Uvicorn | [http://localhost:8000](http://localhost:8000) |
 | API documentation | FastAPI / Swagger UI | [http://localhost:8000/docs](http://localhost:8000/docs) |
 
+## 🗄️ Database
+
+The backend uses SQLite through SQLAlchemy. The local database is created
+automatically at `backend/app.db` the first time the API connects.
+
+The frontend does not connect to SQLite directly. Browsers cannot safely open
+the server's database file, so the React app calls the backend `/health`
+endpoint and receives the database connection status through the API.
+
+To use a different backend URL, create `frontend/.env.local`:
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+The SQLite database file is ignored by Git.
+
 ## ✅ Prerequisites
 
 Install the following before getting started:
