@@ -17,6 +17,22 @@
   }
 }
 
+.database-status {
+  font-size: 15px;
+}
+
+.database-status span {
+  color: var(--text);
+}
+
+.database-status--connected span {
+  color: #22c55e;
+}
+
+.database-status--offline span {
+  color: #ef4444;
+}
+
 .hero {
   position: relative;
 
