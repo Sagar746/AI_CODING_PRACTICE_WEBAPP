@@ -1,0 +1,300 @@
+
+/* Main dashboard colors and layout */
+.dashboard {
+  min-height: 100vh;
+  background-color: #101827;
+  color: #f8fafc;
+  font-family: Arial, sans-serif;
+}
+
+/* Navigation bar */
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 5%;
+  background-color: #142d2b;
+  border-bottom: 1px solid #263b3a;
+}
+
+.dashboard-logo {
+  font-size: 26px;
+  font-weight: bold;
+  color: #c4b5fd;
+}
+
+.dashboard-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.dashboard-nav a {
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 15px;
+}
+
+.dashboard-nav a:hover {
+  color: #c4b5fd;
+}
+
+.dashboard-nav button {
+  background-color: #c4b5fd;
+  color: #172033;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.dashboard-nav button:hover {
+  background-color: #a78bfa;
+}
+
+/* Main content */
+.dashboard-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 45px 25px;
+}
+
+/* Welcome section */
+.welcome-section {
+  margin-bottom: 35px;
+}
+
+.welcome-section h1 {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.welcome-section p {
+  color: #aab5c5;
+  font-size: 16px;
+}
+
+/* Learning progress section */
+.progress-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 25px;
+  margin-bottom: 25px;
+  background-color: #1d293b;
+  border: 1px solid #344256;
+  border-radius: 12px;
+}
+
+.progress-section h2 {
+  margin-top: 0;
+  color: #c4b5fd;
+}
+
+.progress-section p {
+  color: #aab5c5;
+}
+
+.continue-button {
+  padding: 12px 20px;
+  background-color: #c4b5fd;
+  color: #172033;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* Statistics cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.stat-card {
+  padding: 22px;
+  background-color: #1d293b;
+  border: 1px solid #344256;
+  border-radius: 12px;
+}
+
+.stat-card h3 {
+  color: #aab5c5;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+.stat-number {
+  color: #c4b5fd;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+/* Skill proficiency section */
+.skills-section {
+  margin-top: 30px;
+  padding: 25px;
+  background-color: #1d293b;
+  border: 1px solid #344256;
+  border-radius: 12px;
+}
+
+.skills-section h2 {
+  color: #c4b5fd;
+  margin-top: 0;
+  margin-bottom: 25px;
+}
+
+.skill-item {
+  margin-bottom: 22px;
+}
+
+.skill-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: #e2e8f0;
+}
+
+.skill-bar {
+  height: 10px;
+  background-color: #374151;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.skill-fill {
+  height: 100%;
+  background-color: #a78bfa;
+  border-radius: 10px;
+}
+
+/* Practice challenges */
+.challenges-section {
+  margin-top: 30px;
+}
+
+.section-heading h2 {
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+
+.section-heading p {
+  color: #aab5c5;
+}
+
+.challenge-filters {
+  display: flex;
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.challenge-filters button {
+  padding: 9px 18px;
+  border: 1px solid #344256;
+  border-radius: 8px;
+  background-color: #1d293b;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.challenge-filters .filter-active {
+  background-color: #c4b5fd;
+  color: #172033;
+}
+
+.challenge-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 25px;
+  background-color: #1d293b;
+  border: 1px solid #344256;
+  border-radius: 12px;
+}
+
+.challenge-level {
+  color: #c4b5fd;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.challenge-details h3 {
+  color: #f8fafc;
+}
+
+.challenge-details p,
+.challenge-details span:last-child {
+  color: #aab5c5;
+}
+
+.solve-button {
+  padding: 12px 20px;
+  background-color: #c4b5fd;
+  color: #172033;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+
+/* Python learning levels */
+.levels-section {
+  margin-top: 40px;
+}
+
+.levels-section .section-heading {
+  margin-bottom: 22px;
+}
+
+.levels-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.level-card {
+  padding: 22px;
+  background-color: #1d293b;
+  border: 1px solid #344256;
+  border-radius: 12px;
+}
+
+.level-number {
+  color: #c4b5fd;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.level-card h3 {
+  color: #f8fafc;
+  margin-bottom: 10px;
+}
+
+.level-card p {
+  color: #aab5c5;
+  min-height: 45px;
+  line-height: 1.5;
+}
+
+.level-button {
+  margin-top: 12px;
+  padding: 10px 18px;
+  background-color: #c4b5fd;
+  color: #172033;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.level-button:disabled {
+  background-color: #374151;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
