@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import DatabaseStatus from './components/DatabaseStatus'
+import LearnerLayout from './layouts/LearnerLayout'
+import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
 
@@ -10,6 +12,10 @@ function App() {
         <Route path="/" element={<Navigate to="/register" replace />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route element={<LearnerLayout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="*" element={<p className="text-muted">This page is coming soon.</p>} />
+        </Route>
       </Routes>
       <DatabaseStatus />
     </>

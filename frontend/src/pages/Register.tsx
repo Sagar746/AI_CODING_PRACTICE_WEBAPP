@@ -58,7 +58,7 @@ export default function Register() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-page p-6">
       <form
         onSubmit={handleSubmit}
         noValidate
@@ -71,7 +71,7 @@ export default function Register() {
         <Field label="Confirm password" name="confirm" type="password" value={form.confirm} error={errors.confirm} onChange={handleChange} />
         <button
           type="submit"
-          className="rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700"
+          className="rounded-lg bg-brand px-4 py-3 font-medium text-white hover:bg-brand-dark"
         >
           Create account
         </button>
@@ -82,7 +82,7 @@ export default function Register() {
         )}
         <p className="text-sm text-gray-600">
           Already have an account?{" "}
-          <Link to="/login" className="text-blue-600 underline">Log in</Link>
+          <Link to="/login" className="text-brand-dark underline">Log in</Link>
         </p>
       </form>
     </main>
