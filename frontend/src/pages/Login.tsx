@@ -56,7 +56,7 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-page p-6">
       <form
         onSubmit={handleSubmit}
         noValidate
@@ -67,7 +67,7 @@ export default function Login() {
         <Field label="Password" name="password" type="password" value={form.password} error={errors.password} onChange={handleChange} />
         <button
           type="submit"
-          className="rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700"
+          className="rounded-lg bg-brand px-4 py-3 font-medium text-white hover:bg-brand-dark"
         >
           Log in
         </button>
@@ -78,7 +78,7 @@ export default function Login() {
         )}
         <p className="text-sm text-gray-600">
           New here?{" "}
-          <Link to="/register" className="text-blue-600 underline">Create an account</Link>
+          <Link to="/register" className="text-brand-dark underline">Create an account</Link>
         </p>
       </form>
     </main>
