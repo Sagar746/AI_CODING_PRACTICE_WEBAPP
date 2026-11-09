@@ -14,9 +14,9 @@ class UserCreate(BaseModel):
         return self
 
 
-# class UserLogin(BaseModel):
-#     email: str
-#     password: str
+class UserLogin(BaseModel):
+    email: str
+    password: str
 
 
 class UserResponse(BaseModel):
