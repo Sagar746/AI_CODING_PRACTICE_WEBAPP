@@ -14,6 +14,19 @@ class UserCreate(BaseModel):
         return self
 
 
+class VerificationRequest(BaseModel):
+    email: str
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    verification_url: str | None = None
+
+
+class VerificationResponse(BaseModel):
+    message: str
+
+
 class UserLogin(BaseModel):
     email: str
     password: str
@@ -25,3 +38,4 @@ class UserResponse(BaseModel):
     id: int
     username: str | None
     email: str | None
+    is_verified: bool

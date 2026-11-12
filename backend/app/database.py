@@ -1,6 +1,7 @@
 from pathlib import Path
+from datetime import datetime
 
-from sqlalchemy import String, create_engine, inspect, text
+from sqlalchemy import DateTime, String, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 DATABASE_PATH = Path(__file__).resolve().parents[1] / "app.db"
@@ -21,6 +22,13 @@ class User(Base):
     confirm_password: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )
+    is_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
+    verification_token_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    verification_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
 
 
 engine = create_engine(
@@ -40,6 +48,9 @@ def create_database_tables() -> None:
         "email": "VARCHAR(255)",
         "password": "VARCHAR(255)",
         "confirm_password": "VARCHAR(255)",
+        "is_verified": "BOOLEAN NOT NULL DEFAULT 0",
+        "verification_token_hash": "VARCHAR(64)",
+        "verification_expires_at": "DATETIME",
     }
 
     with engine.begin() as connection:
