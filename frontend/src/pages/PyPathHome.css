@@ -1,0 +1,189 @@
+.pypath-home {
+  background: #f4f6f5;
+  color: #18211c;
+  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  width: 100%;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.pypath-home *,
+.pypath-home *::before,
+.pypath-home *::after { box-sizing: border-box; }
+.pypath-home a { text-decoration: none; }
+.pypath-home .pp-header {
+  background: #101913;
+  box-shadow: 0 3px 12px #00000020;
+}
+.pypath-home .pp-nav {
+  max-width: 1320px;
+  margin: auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.pypath-home .pp-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: white;
+  font-size: 26px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pypath-home .pp-logo {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #11965b;
+  font: bold 22px monospace;
+}
+.pypath-home .pp-green { color: #28d184; }
+.pypath-home .pp-actions { display: flex; gap: 10px; }
+.pypath-home .pp-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 13px 19px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: 700 16px/1.4 Arial, sans-serif;
+  cursor: pointer;
+  transition: background .2s;
+}
+.pypath-home .pp-outline {
+  background: transparent;
+  border-color: #3b483f;
+  color: #d3dad5;
+}
+.pypath-home .pp-outline:hover { background: #243329; }
+.pypath-home .pp-primary { background: #00884e; color: white; }
+.pypath-home .pp-primary:hover { background: #006f40; }
+.pypath-home a:focus-visible,
+.pypath-home button:focus-visible {
+  outline: 3px solid #46d994;
+  outline-offset: 4px;
+}
+.pypath-home .pp-hero {
+  max-width: 1320px;
+  margin: auto;
+  padding: 80px 24px;
+  min-height: calc(100vh - 82px);
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 64px;
+}
+.pypath-home .pp-eyebrow {
+  margin: 0 0 25px;
+  color: #00894e;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.pypath-home h1 {
+  margin: 0;
+  color: #18211c;
+  font-size: clamp(44px, 4.8vw, 76px);
+  line-height: 1.04;
+  letter-spacing: -3px;
+  font-weight: 800;
+}
+.pypath-home .pp-description {
+  margin: 30px 0 32px;
+  color: #68786f;
+  font-size: 20px;
+  line-height: 1.65;
+}
+.pypath-home .pp-start { padding: 17px 25px; }
+.pypath-home .pp-stats {
+  display: flex;
+  gap: 34px;
+  margin-top: 42px;
+}
+.pypath-home .pp-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pypath-home .pp-stats strong { font-size: 23px; }
+.pypath-home .pp-stats span { color: #68786f; font-size: 13px; }
+.pypath-home .pp-editor {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #35463b;
+  border-radius: 10px;
+  background: #0d1711;
+  box-shadow: 0 35px 70px #142b232b;
+}
+.pypath-home .pp-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  background: #19251d;
+  color: #a8b6ad;
+  font-size: 13px;
+}
+.pypath-home .pp-dots { display: flex; gap: 7px; }
+.pypath-home .pp-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #53655a;
+}
+.pypath-home .pp-code {
+  margin: 0;
+  min-height: 330px;
+  padding: 34px 30px;
+  overflow-x: auto;
+  background: #0d1711;
+  color: #d9e5dd;
+  font: 15px/1.8 "SFMono-Regular", Consolas, monospace;
+}
+.pypath-home .pp-code code { font: inherit; }
+.pypath-home .pp-comment { color: #718579; }
+.pypath-home .pp-keyword { color: #ff74b8; }
+.pypath-home .pp-function { color: #59dfa6; }
+.pypath-home .pp-string { color: #ffd166; }
+.pypath-home .pp-editor-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 20px 22px;
+  border-top: 1px solid #2c4234;
+  background: #16271c;
+  color: #75e8af;
+  font-size: 14px;
+}
+@media (max-width: 1000px) {
+  .pypath-home .pp-hero { gap: 30px; }
+  .pypath-home .pp-code { padding: 26px 18px; font-size: 13px; }
+}
+@media (max-width: 760px) {
+  .pypath-home .pp-nav { flex-wrap: wrap; }
+  .pypath-home .pp-actions { flex-wrap: wrap; }
+  .pypath-home .pp-button { padding: 11px 14px; font-size: 14px; }
+  .pypath-home .pp-hero {
+    grid-template-columns: 1fr;
+    padding: 48px 24px;
+    gap: 40px;
+  }
+  .pypath-home h1 {
+    font-size: clamp(42px, 8vw, 64px);
+    letter-spacing: -2px;
+  }
+  .pypath-home .pp-description { font-size: 18px; }
+  .pypath-home .pp-stats { gap: 24px; }
+  .pypath-home .pp-code { min-height: 270px; }
+}
+@media print {
+  .pypath-home .pp-actions,
+  .pypath-home .pp-start { display: none; }
+  .pypath-home .pp-editor { box-shadow: none; }
+  .pypath-home .pp-hero { min-height: auto; padding: 30px 20px; }
+}

@@ -1,259 +1,223 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import ProgressBar from '../components/ProgressBar'
+import ProgressRing from '../components/ProgressRing'
+import { mockProgress as data } from '../data/mockProgress'
+import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
 
-import './Dashboard.css'
+type Filter = 'all' | 'progress' | 'done'
 
-function Dashboard() {
-  // Temporary username for development.
-  // Later, we will get this from the logged-in user's account.
-  const userName = 'Bishnu'
+const filters: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'progress', label: 'In progress' },
+  { id: 'done', label: 'Completed' },
+]
+
+const emptyText: Record<Filter, string> = {
+  all: 'No levels yet.',
+  progress: 'No levels in progress yet. Start one to see it here.',
+  done: 'No completed levels yet.',
+}
+
+const actionLabel = { done: 'Review', progress: 'Continue', new: 'Start' }
+const card = 'rounded-xl border border-line bg-white p-6'
+const ESTIMATED_MINUTES = 8 // placeholder until the backend provides challenge times
+
+export default function Dashboard() {
+  const [filter, setFilter] = useState<Filter>('all')
+  const s = summarize(data)
+
+  const visibleLevels = data.levels.filter((level) => {
+    const status = levelStatus(level)
+    if (filter === 'done') return status === 'done'
+    if (filter === 'progress') return status === 'progress'
+    return true
+  })
+
+  const maxWeekly = Math.max(...data.weekly.map((d) => d.count), 1)
+  const todayIndex = (new Date().getDay() + 6) % 7
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+  const stats = [
+    { value: `${s.mastery}%`, label: 'Overall mastery' },
+    { value: `${s.conceptsMastered} of ${s.conceptsTotal}`, label: 'Concepts mastered' },
+    { value: `${data.exercisesPassed}`, label: 'Exercises passed' },
+    { value: plural(data.streakDays, 'day'), label: 'Current streak' },
+  ]
+
+  let subtitle = `All ${s.levelsTotal} levels complete. Great work!`
+  if (s.nextLevel) {
+    subtitle = s.started
+      ? `${s.levelsDone} of ${s.levelsTotal} levels complete. Next up: ${s.nextLevel.title}.`
+      : `Welcome! Start with ${s.nextLevel.title} to begin your path.`
+  }
 
   return (
-    <div className="dashboard">
-      <header className="dashboard-header">
-        <div className="dashboard-logo">PyPath</div>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-4xl font-bold">Hi, {data.userName}</h1>
+          <p className="mt-2 text-lg text-muted">{subtitle}</p>
+        </div>
+        {s.nextLevel && (
+          <Link
+            to="/practice"
+            className="rounded-lg bg-brand px-8 py-4 text-center text-lg font-semibold text-white hover:bg-brand-dark"
+          >
+            {s.started ? 'Continue' : 'Start'} {s.nextLevel.title}
+          </Link>
+        )}
+      </div>
 
-        <nav className="dashboard-nav">
-          <a href="#my-path">My Path</a>
-          <a href="#practice">Practice</a>
-          <a href="#account">Account</a>
-          <button type="button">Log out</button>
-        </nav>
-      </header>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
+            {stats.map((stat) => (
+              <div key={stat.label} className="bg-white p-5">
+                <div className="text-3xl font-bold">{stat.value}</div>
+                <div className="text-muted">{stat.label}</div>
+              </div>
+            ))}
+          </div>
 
-      
-<main className="dashboard-main">
-  <section className="welcome-section">
-    <h1>Hi, {userName}!</h1>
-    <p>Welcome back! Continue your Python learning journey.</p>
-  </section>
+          <section className={card}>
+            <h2 className="text-2xl font-semibold">Skill proficiency</h2>
+            <p className="mt-1 text-muted">Your performance across the Python curriculum</p>
+            <div className="mt-6 flex flex-col items-center gap-8 sm:flex-row">
+              <ProgressRing value={s.mastery} caption={masteryCaption(s.mastery)} />
+              <div className="flex w-full flex-1 flex-col gap-4">
+                {s.areas.map((area) => (
+                  <div key={area.name} className="flex flex-col gap-1">
+                    <div className="flex justify-between">
+                      <span>{area.name}</span>
+                      <span className="text-muted">{area.percent}%</span>
+                    </div>
+                    <ProgressBar value={area.percent} label={`${area.name} progress`} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
 
-  <section className="progress-section">
-    <div>
-      <h2>Your learning path</h2>
-      <p>0 of 13 levels complete. Next up: Basics.</p>
-    </div>
+          <section className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-semibold">Practice challenges</h2>
+              <div role="group" aria-label="Filter challenges" className="flex rounded-lg border border-line bg-white p-1">
+                {filters.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={filter === f.id}
+                    onClick={() => setFilter(f.id)}
+                    className={`rounded-md px-4 py-2 text-sm ${
+                      filter === f.id ? 'bg-page font-semibold text-ink' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-    <button type="button" className="continue-button">
-      Continue Basics
-    </button>
-  </section>
+            {visibleLevels.length === 0 && (
+              <p className="rounded-xl border border-line bg-white p-5 text-muted">{emptyText[filter]}</p>
+            )}
 
-  <section className="stats-grid">
-    <div className="stat-card">
-      <h3>Overall mastery</h3>
-      <p className="stat-number">0%</p>
-    </div>
+            <ul className="flex flex-col gap-4">
+              {visibleLevels.map((level) => {
+                const status = levelStatus(level)
+                return (
+                  <li key={level.number} className="flex flex-col gap-4 rounded-xl border border-line bg-white p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border border-brand bg-chip text-xl font-semibold text-brand-dark">
+                        {level.number}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <h3 className="text-lg font-semibold">{level.title}</h3>
+                          <span className="text-sm text-muted">{level.difficulty}</span>
+                        </div>
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {level.concepts.map((c) => (
+                            <li
+                              key={c.name}
+                              className={`rounded-md border px-3 py-1 text-sm ${
+                                c.done ? 'border-brand bg-chip text-brand-dark' : 'border-line text-muted'
+                              }`}
+                            >
+                              {c.name}
+                              {c.done && ' ✓'}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <Link to="/practice" className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50">
+                        {actionLabel[status]}
+                      </Link>
+                    </div>
+                    <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </div>
 
-    <div className="stat-card">
-      <h3>Concepts mastered</h3>
-      <p className="stat-number">0 of 39</p>
-    </div>
+        <aside className="flex flex-col gap-6">
+          <section className={`${card} flex flex-col gap-3`}>
+            <h2 className="text-xl font-semibold">Recommended challenge</h2>
+            {s.nextLevel && s.nextConcept ? (
+              <>
+                <div className="mt-2 text-sm font-semibold uppercase tracking-wide text-brand">
+                  Level {s.nextLevel.number} · {s.nextLevel.difficulty}
+                </div>
+                <h3 className="text-2xl font-bold">{s.nextConcept.name}</h3>
+                <p className="text-muted">
+                  Practice {s.nextConcept.name} with a guided exercise and instant feedback.
+                </p>
+                <ProgressBar
+                  value={percent(countDone(s.nextLevel), s.nextLevel.concepts.length)}
+                  label="Concepts mastered in this level"
+                />
+                <div className="flex justify-between text-sm text-muted">
+                  <span>
+                    {countDone(s.nextLevel)} of {s.nextLevel.concepts.length} concepts mastered
+                  </span>
+                  <span>{ESTIMATED_MINUTES} min</span>
+                </div>
+                <Link
+                  to="/practice"
+                  className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
+                >
+                  {s.started ? 'Solve challenge' : 'Start first challenge'}
+                </Link>
+              </>
+            ) : (
+              <p className="text-muted">You completed every challenge. Review any level to keep practicing.</p>
+            )}
+          </section>
 
-    <div className="stat-card">
-      <h3>Exercises passed</h3>
-      <p className="stat-number">0</p>
-    </div>
-
-    <div className="stat-card">
-      <h3>Current streak</h3>
-      <p className="stat-number">1 day</p>
-    </div>
-  </section>
-  
-<section className="skills-section">
-  <h2>Skill proficiency</h2>
-
-  <div className="skill-item">
-    <div className="skill-info">
-      <span>Python foundations</span>
-      <span>0%</span>
-    </div>
-    <div className="skill-bar">
-      <div className="skill-fill" style={{ width: '0%' }}></div>
-    </div>
-  </div>
-
-  <div className="skill-item">
-    <div className="skill-info">
-      <span>Data structures</span>
-      <span>0%</span>
-    </div>
-    <div className="skill-bar">
-      <div className="skill-fill" style={{ width: '0%' }}></div>
-    </div>
-  </div>
-
-  <div className="skill-item">
-    <div className="skill-info">
-      <span>Advanced Python</span>
-      <span>0%</span>
-    </div>
-    <div className="skill-bar">
-      <div className="skill-fill" style={{ width: '0%' }}></div>
-    </div>
-  </div>
-</section>
-
-<section className="challenges-section" id="practice">
-  <div className="section-heading">
-    <div>
-      <h2>Practice challenges</h2>
-      <p>Improve your Python skills through practice.</p>
-    </div>
-  </div>
-
-  <div className="challenge-filters">
-    <button type="button" className="filter-active">All</button>
-    <button type="button">In progress</button>
-    <button type="button">Completed</button>
-  </div>
-
-  <div className="challenge-card">
-    <div className="challenge-details">
-      <span className="challenge-level">LEVEL 1 · EASY</span>
-      <h3>Variables</h3>
-      <p>
-        Build confidence in basics with a guided practice
-        exercise and instant feedback.
-      </p>
-      <span>0 of 3 concepts mastered · 8 min</span>
-    </div>
-
-    <button type="button" className="solve-button">
-      Solve challenge
-    </button>
-  </div>
-</section>
-
-<section className="levels-section" id="my-path">
-  <div className="section-heading">
-    <h2>Your learning path</h2>
-    <p>Follow these levels to master Python step by step.</p>
-  </div>
-
-  <div className="levels-grid">
-    <article className="level-card">
-      <span className="level-number">LEVEL 1 · EASY</span>
-      <h3>Basics</h3>
-      <p>Variables, Input and output, Operators</p>
-      <button type="button" className="level-button">
-        Continue
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 2 · EASY</span>
-      <h3>Conditions</h3>
-      <p>if/else, Comparisons, Boolean logic</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 3 · EASY</span>
-      <h3>Loops</h3>
-      <p>for loops, while loops, range()</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 4 · EASY</span>
-      <h3>Functions</h3>
-      <p>Parameters, Return values, Scope</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 5 · EASY</span>
-      <h3>Strings</h3>
-      <p>Indexing, Slicing, String methods</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 6 · EASY</span>
-      <h3>Lists</h3>
-      <p>Indexing, List methods, Comprehensions</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 7 · MEDIUM</span>
-      <h3>Tuples</h3>
-      <p>Creating tuples, Unpacking, Immutability</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 8 · MEDIUM</span>
-      <h3>Sets</h3>
-      <p>Creating sets, Set operations, Uniqueness</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 9 · MEDIUM</span>
-      <h3>Dictionaries</h3>
-      <p>Keys and values, Looping, Nested data</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 10 · MEDIUM</span>
-      <h3>Iterators</h3>
-      <p>iter() and next(), Iterables, StopIteration</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 11 · MEDIUM</span>
-      <h3>Generators</h3>
-      <p>yield, Generator expressions, Lazy evaluation</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 12 · MEDIUM</span>
-      <h3>OOP: classes and objects</h3>
-      <p>Classes, Attributes, Methods</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-
-    <article className="level-card">
-      <span className="level-number">LEVEL 13 · MEDIUM</span>
-      <h3>OOP: inheritance</h3>
-      <p>Subclasses, Overriding, super()</p>
-      <button type="button" className="level-button" disabled>
-        Locked
-      </button>
-    </article>
-  </div>
-</section>
-
-</main>
-
+          <section className={card}>
+            <h2 className="text-xl font-semibold">Weekly activity</h2>
+            <p className="mt-1 text-muted">Challenges completed</p>
+            {s.weeklyTotal === 0 && (
+              <p className="mt-3 text-sm text-muted">No activity yet. Solve your first challenge to see your week here.</p>
+            )}
+            <div className="mt-6 flex h-36 items-end gap-2">
+              {data.weekly.map((d, i) => (
+                <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <div
+                    title={`${d.day}: ${d.count}`}
+                    className={`min-h-[4px] w-full rounded-t ${i === todayIndex ? 'bg-brand' : 'bg-brand/30'}`}
+                    style={{ height: `${(d.count / maxWeekly) * 85}%` }}
+                  />
+                  <span className="text-xs text-muted">{d.day}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
     </div>
   )
 }
-
-export default Dashboard
