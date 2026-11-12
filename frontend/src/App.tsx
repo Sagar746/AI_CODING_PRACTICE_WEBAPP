@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import PyPathHome from './pages/PyPathHome'
+import { Route, Routes } from 'react-router-dom'
 import DatabaseStatus from './components/DatabaseStatus'
 import LearnerLayout from './layouts/LearnerLayout'
 import Dashboard from './pages/Dashboard'
@@ -9,7 +10,7 @@ function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Navigate to="/register" replace />} />
+        <Route path="/" element={<PyPathHome />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route element={<LearnerLayout />}>
