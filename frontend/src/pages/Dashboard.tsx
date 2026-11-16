@@ -151,9 +151,12 @@ export default function Dashboard() {
                           ))}
                         </ul>
                       </div>
-                      <Link to="/practice" className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50">
-                        {actionLabel[status]}
-                      </Link>
+                      <Link
+  to={level.number === 5 ? '/learn/strings' : '/practice'}
+  className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
+>
+  {actionLabel[status]}
+</Link>
                     </div>
                     <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
                   </li>
@@ -186,11 +189,11 @@ export default function Dashboard() {
                   <span>{ESTIMATED_MINUTES} min</span>
                 </div>
                 <Link
-                  to="/practice"
-                  className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
-                >
-                  {s.started ? 'Solve challenge' : 'Start first challenge'}
-                </Link>
+  to={s.nextLevel.number === 5 ? '/learn/strings' : '/practice'}
+  className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
+>
+  {actionLabel[levelStatus(s.nextLevel)]}
+</Link>
               </>
             ) : (
               <p className="text-muted">You completed every challenge. Review any level to keep practicing.</p>
