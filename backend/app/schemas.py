@@ -39,3 +39,9 @@ class UserResponse(BaseModel):
     username: str | None
     email: str | None
     is_verified: bool
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserResponse

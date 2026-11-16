@@ -4,22 +4,30 @@ import os
 import secrets
 import smtplib
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 import bcrypt
-from fastapi import FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import User, create_database_tables, engine
 from app.schemas import (
+    LoginResponse,
     RegisterResponse,
     UserCreate,
+    UserLogin,
+    UserResponse,
     VerificationRequest,
     VerificationResponse,
 )
+
+JWT_ALGORITHM = "HS256"
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @asynccontextmanager
@@ -46,7 +54,7 @@ app.add_middleware(
 
 
 def _now() -> datetime:
-    return datetime.utcnow()
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _token_hash(token: str) -> str:
@@ -63,8 +71,66 @@ def _create_verification_token(user: User) -> str:
 
 
 def _verification_url(token: str) -> str:
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-    return f"{frontend_url}/verify-email?token={token}"
+    backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+    return f"{backend_url}/auth/verify-email?token={token}"
+
+
+def _jwt_secret() -> str:
+    secret = os.getenv("JWT_SECRET_KEY")
+    if not secret:
+        if os.getenv("APP_ENV", "development") == "production":
+            raise RuntimeError("JWT_SECRET_KEY must be configured in production.")
+        return "development-only-change-this-jwt-secret"
+    return secret
+
+
+def _create_access_token(user: User) -> str:
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", "60"))
+    )
+    return jwt.encode(
+        {"sub": str(user.id), "exp": expires_at},
+        _jwt_secret(),
+        algorithm=JWT_ALGORITHM,
+    )
+
+
+def _get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> UserResponse:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            _jwt_secret(),
+            algorithms=[JWT_ALGORITHM],
+        )
+        user_id = payload.get("sub")
+        if not isinstance(user_id, str):
+            raise JWTError("Token subject is missing.")
+        user_id_value = int(user_id)
+    except (JWTError, ValueError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    with Session(engine) as session:
+        user = session.get(User, user_id_value)
+        if user is None or not user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return UserResponse.model_validate(user)
 
 
 def _send_verification_email(email: str, url: str) -> bool:
@@ -203,6 +269,47 @@ def resend_verification(request: VerificationRequest):
     return VerificationResponse(
         message="If an unverified account exists, a verification email was sent."
     )
+
+
+@app.post("/auth/login", response_model=LoginResponse)
+def login_user(credentials: UserLogin):
+    email = credentials.email.strip().lower()
+    with Session(engine) as session:
+        user = session.query(User).filter(User.email == email).first()
+        if user is None or user.password is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if not bcrypt.checkpw(
+            credentials.password.encode("utf-8"),
+            user.password.encode("utf-8"),
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if not user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Verify your email before logging in.",
+            )
+
+        access_token = _create_access_token(user)
+        user_response = UserResponse.model_validate(user)
+
+    return LoginResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_response,
+    )
+
+
+@app.get("/auth/me", response_model=UserResponse)
+def get_current_user(current_user: UserResponse = Depends(_get_current_user)):
+    return current_user
 
 
 @app.get("/")
