@@ -1,4 +1,5 @@
 import StringsPage from './features/strings/StringsPage'
+import ListsPage from './features/lists/ListsPage'
 import PyPathHome from './pages/PyPathHome'
 import { Route, Routes } from 'react-router-dom'
 import DatabaseStatus from './components/DatabaseStatus'
@@ -17,6 +18,7 @@ function App() {
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/learn/strings" element={<StringsPage />} />
+          <Route path="/learn/lists" element={<ListsPage />} />
           <Route path="*" element={<p className="text-muted">This page is coming soon.</p>} />
         </Route>
       </Routes>

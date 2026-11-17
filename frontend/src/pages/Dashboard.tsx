@@ -152,7 +152,13 @@ export default function Dashboard() {
                         </ul>
                       </div>
                       <Link
-  to={level.number === 5 ? '/learn/strings' : '/practice'}
+ to={
+  level.number === 5
+    ? '/learn/strings'
+    : level.number === 6
+      ? '/learn/lists'
+      : '/practice'
+}
   className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
 >
   {actionLabel[status]}
@@ -189,7 +195,13 @@ export default function Dashboard() {
                   <span>{ESTIMATED_MINUTES} min</span>
                 </div>
                 <Link
-  to={s.nextLevel.number === 5 ? '/learn/strings' : '/practice'}
+  to={
+  s.nextLevel.number === 5
+    ? '/learn/strings'
+    : s.nextLevel.number === 6
+      ? '/learn/lists'
+      : '/practice'
+}
   className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
 >
   {actionLabel[levelStatus(s.nextLevel)]}
