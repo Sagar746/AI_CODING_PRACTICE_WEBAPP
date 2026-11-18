@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   stringsLessons,
   stringsExercises,
@@ -187,6 +188,15 @@ function StringsPage() {
           </div>
         )}
       </section>
+
+      <div className="mt-10 flex justify-between border-t border-gray-200 pt-6">
+        <Link
+          to="/dashboard"
+          className="rounded-lg border border-gray-300 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          ← Back to Dashboard
+        </Link>
+      </div>
     </main>
   )
 }
