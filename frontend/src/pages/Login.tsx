@@ -1,86 +1,76 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import AuthLayout from '../components/AuthLayout'
+import Field from '../components/Field'
 
-type Errors = { email?: string; password?: string };
+type Errors = { email?: string; password?: string }
 
-type FieldProps = {
-  label: string;
-  name: string;
-  type?: string;
-  value: string;
-  error?: string;
-  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
-};
-
-function Field({ label, name, type = "text", value, error, onChange }: FieldProps) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="text-sm font-medium">{label}</label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        value={value}
-        onChange={onChange}
-        className="rounded-lg border border-gray-300 px-3 py-2"
-      />
-      {error && <p className="text-sm text-red-600">{error}</p>}
-    </div>
-  );
-}
+const submitButton =
+  'rounded-lg bg-brand px-4 py-4 text-lg font-semibold text-white hover:bg-brand-dark'
+const linkButton =
+  'rounded-lg border border-line bg-white px-3 py-2 font-medium text-ink hover:bg-gray-50'
 
 export default function Login() {
-  const [form, setForm] = useState({ email: "", password: "" });
-  const [errors, setErrors] = useState<Errors>({});
-  const [done, setDone] = useState(false);
+  const navigate = useNavigate()
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [errors, setErrors] = useState<Errors>({})
 
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({ ...form, [e.target.name]: e.target.value })
   }
 
   function validate(): Errors {
-    const e: Errors = {};
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Enter a valid email address.";
-    if (!form.password) e.password = "Enter your password.";
-    return e;
+    const found: Errors = {}
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) found.email = 'Enter a valid email address.'
+    if (!form.password) found.password = 'Enter your password.'
+    return found
   }
 
   function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const found = validate();
-    setErrors(found);
+    e.preventDefault()
+    const found = validate()
+    setErrors(found)
     if (Object.keys(found).length === 0) {
-      // Later: send the form to the backend with axios, then save the token
-      setDone(true);
+      // TODO: send the form to the backend with axios and save the login.
+      // For now we go straight to the dashboard so the flow can be tested.
+      navigate('/dashboard')
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page p-6">
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="flex w-full max-w-md flex-col gap-4 rounded-xl bg-white p-8 shadow"
-      >
-        <h1 className="text-2xl font-bold">Log in</h1>
-        <Field label="Email" name="email" type="email" value={form.email} error={errors.email} onChange={handleChange} />
-        <Field label="Password" name="password" type="password" value={form.password} error={errors.password} onChange={handleChange} />
-        <button
-          type="submit"
-          className="rounded-lg bg-brand px-4 py-3 font-medium text-white hover:bg-brand-dark"
-        >
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Practice Python from the first print() to generators and classes."
+    >
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          error={errors.email}
+          onChange={handleChange}
+        />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={form.password}
+          error={errors.password}
+          onChange={handleChange}
+        />
+        <button type="submit" className={submitButton}>
           Log in
         </button>
-        {done && (
-          <p className="rounded-lg bg-green-50 p-3 text-green-800">
-            Login form is valid. Backend connection comes next.
-          </p>
-        )}
-        <p className="text-sm text-gray-600">
-          New here?{" "}
-          <Link to="/register" className="text-brand-dark underline">Create an account</Link>
+        <p className="flex flex-wrap items-center gap-2 text-muted">
+          New here?
+          <Link to="/register" className={linkButton}>
+            Create an account
+          </Link>
         </p>
       </form>
-    </main>
-  );
+    </AuthLayout>
+  )
 }
