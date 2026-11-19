@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
 
 const links = [
   { to: '/dashboard', label: 'My path' },
@@ -7,6 +8,14 @@ const links = [
 ]
 
 export default function Navbar() {
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    signOut()
+    navigate('/login')
+  }
+
   return (
     <header className="bg-dark">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
@@ -35,9 +44,13 @@ export default function Navbar() {
               {link.label}
             </NavLink>
           ))}
-          <Link to="/login" className="rounded-lg px-4 py-2 text-slate-300 hover:text-white">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-lg px-4 py-2 text-slate-300 hover:text-white"
+          >
             Log out
-          </Link>
+          </button>
         </nav>
       </div>
     </header>

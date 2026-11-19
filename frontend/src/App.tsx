@@ -7,6 +7,7 @@ import LearnerLayout from './layouts/LearnerLayout'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <Route path="/" element={<PyPathHome />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/learn/strings" element={<StringsPage />} />
