@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, model_validator
 
 
@@ -45,3 +48,51 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str
     user: UserResponse
+
+
+ExerciseDifficulty = Literal["easy", "medium", "hard"]
+ExerciseStatus = Literal["not_started", "in_progress", "completed"]
+
+
+class ExerciseCreate(BaseModel):
+    title: str
+    topic: str
+    difficulty: ExerciseDifficulty = "easy"
+    question: str
+    options: list[str] | None = None
+    correct_answer: str | None = None
+    explanation: str | None = None
+
+
+class ExerciseUpdate(BaseModel):
+    title: str | None = None
+    topic: str | None = None
+    difficulty: ExerciseDifficulty | None = None
+    question: str | None = None
+    options: list[str] | None = None
+    correct_answer: str | None = None
+    explanation: str | None = None
+    user_answer: str | None = None
+    status: ExerciseStatus | None = None
+    is_completed: bool | None = None
+
+
+class ExerciseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    title: str
+    topic: str
+    difficulty: str
+    question: str
+    options: list[str] | None
+    correct_answer: str | None
+    explanation: str | None
+    user_answer: str | None
+    status: str
+    attempt_count: int
+    is_completed: bool
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
