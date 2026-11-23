@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
+import Account from './pages/Account'
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/account" element={<Account />} />
           <Route path="/learn/strings" element={<StringsPage />} />
           <Route path="/learn/lists" element={<ListsPage />} />
           <Route path="/learn/tuples" element={<TuplesPage />} />

@@ -4,6 +4,7 @@ import ProgressBar from '../components/ProgressBar'
 import ProgressRing from '../components/ProgressRing'
 import { mockProgress as data } from '../data/mockProgress'
 import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
+import { useAuth } from '../auth/useAuth'
 
 type Filter = 'all' | 'progress' | 'done'
 
@@ -24,6 +25,8 @@ const card = 'rounded-xl border border-line bg-white p-6'
 const ESTIMATED_MINUTES = 8 // placeholder until the backend provides challenge times
 
 export default function Dashboard() {
+  const { user } = useAuth()
+  const firstName = user?.username?.trim().split(' ')[0] || data.userName
   const [filter, setFilter] = useState<Filter>('all')
   const s = summarize(data)
 
@@ -56,7 +59,7 @@ export default function Dashboard() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-4xl font-bold">Hi, {data.userName}</h1>
+          <h1 className="text-4xl font-bold">Hi, {firstName}</h1>
           <p className="mt-2 text-lg text-muted">{subtitle}</p>
         </div>
         {s.nextLevel && (

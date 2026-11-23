@@ -11,13 +11,6 @@ export default function PyPathHome() {
           </a>
 
           <div className="pp-actions">
-            <button
-              type="button"
-              className="pp-button pp-outline"
-              onClick={() => window.print()}
-            >
-              Export PDF
-            </button>
             <a href="/login" className="pp-button pp-outline">Sign in</a>
             <a href="/register" className="pp-button pp-primary">Get started</a>
           </div>
