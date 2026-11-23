@@ -157,7 +157,9 @@ export default function Dashboard() {
     ? '/learn/strings'
     : level.number === 6
       ? '/learn/lists'
-      : '/practice'
+      : level.number === 7
+        ? '/learn/tuples'
+        : '/practice'
 }
   className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
 >
@@ -200,7 +202,9 @@ export default function Dashboard() {
     ? '/learn/strings'
     : s.nextLevel.number === 6
       ? '/learn/lists'
-      : '/practice'
+      : s.nextLevel.number === 7
+        ? '/learn/tuples'
+        : '/practice'
 }
   className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
 >
