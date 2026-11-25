@@ -32,6 +32,10 @@ VITE_API_URL=http://localhost:8000
 
 The SQLite database file is ignored by Git.
 
+The database includes a `exercises` table with a foreign key to `users`. Each
+exercise stores its topic, difficulty, question, optional multiple-choice
+options, answer, explanation, attempt state, and completion information.
+
 ## ✅ Prerequisites
 
 Install the following before getting started:
@@ -96,6 +100,29 @@ Expected response:
 
 Interactive API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).
 
+### Authentication configuration
+
+Activation links use `BACKEND_URL` and are printed to the backend console in
+development when SMTP is not configured. For email delivery, configure
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM`.
+Set a strong `JWT_SECRET_KEY` in production. Optional token lifetimes are
+controlled by `VERIFICATION_TOKEN_MINUTES` and `ACCESS_TOKEN_MINUTES`.
+
+### AI exercise generation
+
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey),
+then put it in `backend/.env`:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+# Optional; defaults to gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+The backend loads this file on startup; restart the backend after adding or
+changing the key. `backend/.env` is ignored by Git. Never add the API key to
+the frontend environment or commit it to Git.
+
 ### 2. Start the frontend
 
 Open a second terminal from the project root:
@@ -152,6 +179,12 @@ AI_CODING_PRACTICE_WEBAPP/
 | --- | --- | --- |
 | `GET` | `/` | Confirms that the API is running |
 | `GET` | `/health` | Returns the service health status |
+| `POST` | `/auth/register` | Creates an account and sends an email activation link |
+| `GET` | `/auth/verify-email` | Activates an account using the emailed token |
+| `POST` | `/auth/resend-verification` | Sends a new activation link |
+| `POST` | `/auth/login` | Returns a JWT after email activation |
+| `GET` | `/auth/me` | Returns the authenticated user (`Authorization: Bearer <token>`) |
+| `POST` | `/exercises/generate` | Generates a Python exercise for an authenticated learner's selected level |
 | `GET` | `/docs` | Opens the interactive Swagger API documentation |
 
 ## 🛠️ Troubleshooting
