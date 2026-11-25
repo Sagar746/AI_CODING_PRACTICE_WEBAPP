@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProgressBar from '../components/ProgressBar'
 import ProgressRing from '../components/ProgressRing'
+import { generateExercise, type GeneratedExercise } from '../api/exercises'
+import { getErrorMessage } from '../api/client'
 import { mockProgress as data } from '../data/mockProgress'
 import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
 import { useAuth } from '../auth/useAuth'
@@ -23,12 +25,38 @@ const emptyText: Record<Filter, string> = {
 const actionLabel = { done: 'Review', progress: 'Continue', new: 'Start' }
 const card = 'rounded-xl border border-line bg-white p-6'
 const ESTIMATED_MINUTES = 8 // placeholder until the backend provides challenge times
+const apiDifficulty = { Easy: 'easy', Medium: 'medium', Hard: 'hard' } as const
 
 export default function Dashboard() {
   const { user } = useAuth()
   const firstName = user?.username?.trim().split(' ')[0] || data.userName
   const [filter, setFilter] = useState<Filter>('all')
+  const [generatedExercises, setGeneratedExercises] = useState<Record<number, GeneratedExercise>>({})
+  const [generationError, setGenerationError] = useState<Record<number, string>>({})
+  const [generatingLevel, setGeneratingLevel] = useState<number | null>(null)
   const s = summarize(data)
+
+  async function handleGenerateExercise(level: (typeof data.levels)[number]) {
+    setGeneratingLevel(level.number)
+    setGenerationError((current) => ({ ...current, [level.number]: '' }))
+
+    try {
+      const exercise = await generateExercise({
+        title: level.title,
+        topic: level.concepts.map((concept) => concept.name).join(', '),
+        difficulty: apiDifficulty[level.difficulty],
+        concepts: level.concepts.map((concept) => concept.name),
+      })
+      setGeneratedExercises((current) => ({ ...current, [level.number]: exercise }))
+    } catch (error) {
+      setGenerationError((current) => ({
+        ...current,
+        [level.number]: getErrorMessage(error),
+      }))
+    } finally {
+      setGeneratingLevel(null)
+    }
+  }
 
   const visibleLevels = data.levels.filter((level) => {
     const status = levelStatus(level)
@@ -155,21 +183,78 @@ export default function Dashboard() {
                         </ul>
                       </div>
                       <Link
- to={
-  level.number === 5
-    ? '/learn/strings'
-    : level.number === 6
-      ? '/learn/lists'
-      : level.number === 7
-        ? '/learn/tuples'
-        : '/practice'
-}
-  className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
->
-  {actionLabel[status]}
-</Link>
+                        to={
+                          level.number === 5
+                            ? '/learn/strings'
+                            : level.number === 6
+                              ? '/learn/lists'
+                              : level.number === 7
+                                ? '/learn/tuples'
+                                : '/practice'
+                        }
+                        className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
+                      >
+                        {actionLabel[status]}
+                      </Link>
                     </div>
                     <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
+                    <div className="flex flex-col gap-3 border-t border-line pt-4">
+                      <button
+                        type="button"
+                        disabled={generatingLevel !== null}
+                        onClick={() => void handleGenerateExercise(level)}
+                        className="self-start rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {generatingLevel === level.number
+                          ? 'Generating exercise…'
+                          : generatedExercises[level.number]
+                            ? 'Generate another'
+                            : 'Generate exercise'}
+                      </button>
+                      {generationError[level.number] && (
+                        <p role="alert" className="text-sm text-red-700">
+                          {generationError[level.number]}
+                        </p>
+                      )}
+                      {generatedExercises[level.number] && (
+                        <article className="flex flex-col gap-3 rounded-lg bg-page p-4">
+                          <div>
+                            <h4 className="font-semibold">{generatedExercises[level.number].title}</h4>
+                            <p className="mt-1 text-sm text-muted">
+                              {generatedExercises[level.number].description}
+                            </p>
+                          </div>
+                          <p className="whitespace-pre-wrap">{generatedExercises[level.number].instructions}</p>
+                          {generatedExercises[level.number].starter_code && (
+                            <pre className="overflow-x-auto rounded-md bg-gray-900 p-3 text-sm text-white">
+                              <code>{generatedExercises[level.number].starter_code}</code>
+                            </pre>
+                          )}
+                          {generatedExercises[level.number].examples.map((example, index) => (
+                            <div key={`${index}-${example.input}`} className="text-sm">
+                              <p className="font-medium">Example {index + 1}</p>
+                              <pre className="mt-1 overflow-x-auto rounded-md border border-line bg-white p-2">
+                                <code>
+                                  Input: {example.input}
+                                  {'\n'}Output: {example.output}
+                                </code>
+                              </pre>
+                            </div>
+                          ))}
+                          <details>
+                            <summary className="cursor-pointer font-medium text-brand-dark">
+                              Show solution and explanation
+                            </summary>
+                            <pre className="mt-2 overflow-x-auto rounded-md bg-gray-900 p-3 text-sm text-white">
+                              <code>{generatedExercises[level.number].solution}</code>
+                            </pre>
+                            <p className="mt-2 whitespace-pre-wrap text-sm text-muted">
+                              {generatedExercises[level.number].explanation}
+                            </p>
+                          </details>
+                        </article>
+                      )}
+                    </div>
                   </li>
                 )
               })}
