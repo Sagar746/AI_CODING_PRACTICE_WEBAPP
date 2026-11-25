@@ -50,6 +50,10 @@ class LoginResponse(BaseModel):
     user: UserResponse
 
 
+class LogoutResponse(BaseModel):
+    message: str
+
+
 ExerciseDifficulty = Literal["easy", "medium", "hard"]
 ExerciseStatus = Literal["not_started", "in_progress", "completed"]
 

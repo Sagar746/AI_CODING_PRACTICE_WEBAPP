@@ -15,9 +15,10 @@ from jose import JWTError, jwt
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import User, create_database_tables, engine
+from app.database import RevokedToken, User, create_database_tables, engine
 from app.schemas import (
     LoginResponse,
+    LogoutResponse,
     RegisterResponse,
     UserCreate,
     UserLogin,
@@ -123,6 +124,16 @@ def _get_current_user(
         ) from error
 
     with Session(engine) as session:
+        revoked_token = session.get(
+            RevokedToken,
+            _token_hash(credentials.credentials),
+        )
+        if revoked_token is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         user = session.get(User, user_id_value)
         if user is None or not user.is_verified:
             raise HTTPException(
@@ -305,6 +316,46 @@ def login_user(credentials: UserLogin):
         token_type="bearer",
         user=user_response,
     )
+
+
+@app.post(
+    "/auth/logout",
+    response_model=LogoutResponse,
+    dependencies=[Depends(_get_current_user)],
+)
+def logout_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = jwt.decode(
+        credentials.credentials,
+        _jwt_secret(),
+        algorithms=[JWT_ALGORITHM],
+    )
+    expires_at = datetime.fromtimestamp(
+        payload["exp"],
+        timezone.utc,
+    ).replace(tzinfo=None)
+
+    with Session(engine) as session:
+        session.add(
+            RevokedToken(
+                token_hash=_token_hash(credentials.credentials),
+                expires_at=expires_at,
+            )
+        )
+        session.query(RevokedToken).filter(
+            RevokedToken.expires_at <= _now()
+        ).delete(synchronize_session=False)
+        session.commit()
+
+    return LogoutResponse(message="Logged out successfully.")
 
 
 @app.get("/auth/me", response_model=UserResponse)
