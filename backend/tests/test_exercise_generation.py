@@ -96,9 +96,71 @@ def test_generate_exercise_uses_gemini_and_returns_valid_exercise(
     )
     assert calls[0]["headers"] == {"x-goog-api-key": "test-api-key"}
     assert "String methods" in json.dumps(calls[0]["json"])
-    assert calls[0]["json"]["generationConfig"] == {  # type: ignore[index]
+    request_payload = calls[0].get("json")
+    assert isinstance(request_payload, dict)
+    assert request_payload["generationConfig"] == {
         "responseMimeType": "application/json"
     }
+
+
+@pytest.mark.parametrize(
+    ("title", "concepts"),
+    [
+        ("Basics", ["Variables", "Input and output", "Operators"]),
+        ("Conditions", ["If statements", "Else and elif", "Comparisons"]),
+        ("Loops", ["for loops", "while loops", "break and continue"]),
+    ],
+)
+def test_generation_prompt_is_scoped_to_selected_curriculum_topic(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    title: str,
+    concepts: list[str],
+) -> None:
+    calls: list[dict[str, object]] = []
+    exercise = {
+        "title": f"{title} exercise",
+        "description": "Practice the selected concepts.",
+        "instructions": "Complete the task using the requested concepts.",
+        "starter_code": "def solve():\n    pass",
+        "examples": [{"input": "1", "output": "1"}],
+        "solution": "def solve():\n    return 1",
+        "explanation": "Use the concepts from this level.",
+    }
+
+    def fake_post(url: str, **kwargs: object) -> httpx.Response:
+        calls.append(kwargs)
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps(exercise)}]}}
+                ]
+            },
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+    monkeypatch.setattr(main.httpx, "post", fake_post)
+
+    response = client.post(
+        "/exercises/generate",
+        json={
+            "title": title,
+            "topic": ", ".join(concepts),
+            "difficulty": "easy",
+            "concepts": concepts,
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(calls) == 1
+    request_payload = calls[0].get("json")
+    assert isinstance(request_payload, dict)
+    prompt_content = json.dumps(request_payload["contents"])
+    assert title in prompt_content
+    for concept in concepts:
+        assert concept in prompt_content
 
 
 def test_generate_exercise_requires_gemini_configuration(
