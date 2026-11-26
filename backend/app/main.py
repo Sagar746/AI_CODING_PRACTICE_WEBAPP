@@ -374,6 +374,22 @@ def get_current_user(current_user: UserResponse = Depends(_get_current_user)):
     return current_user
 
 
+@app.delete("/auth/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_current_user(
+    current_user: UserResponse = Depends(_get_current_user),
+) -> None:
+    with Session(engine) as session:
+        user = session.get(User, current_user.id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        session.delete(user)
+        session.commit()
+
+
 @app.post(
     "/exercises/generate",
     response_model=GeneratedExercise,
