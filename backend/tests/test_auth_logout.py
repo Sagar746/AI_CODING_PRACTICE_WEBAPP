@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app import main
-from app.database import Base, User
+from app.database import Base, Exercise, User
 
 
 @pytest.fixture
@@ -52,5 +52,36 @@ def test_logout_revokes_access_token(client: TestClient) -> None:
 def test_logout_requires_authentication(client: TestClient) -> None:
     client.headers.pop("Authorization")
     response = client.post("/auth/logout")
+
+    assert response.status_code == 401
+
+
+def test_delete_account_removes_user_and_exercises(client: TestClient) -> None:
+    with Session(main.engine) as session:
+        user = session.query(User).one()
+        session.add(
+            Exercise(
+                user_id=user.id,
+                title="Test exercise",
+                topic="Testing",
+                question="What is a test?",
+            )
+        )
+        session.commit()
+
+    response = client.delete("/auth/me")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/auth/me").status_code == 401
+    with Session(main.engine) as session:
+        assert session.query(User).count() == 0
+        assert session.query(Exercise).count() == 0
+
+
+def test_delete_account_requires_authentication(client: TestClient) -> None:
+    client.headers.pop("Authorization")
+
+    response = client.delete("/auth/me")
 
     assert response.status_code == 401
