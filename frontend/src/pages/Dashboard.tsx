@@ -7,6 +7,8 @@ import { getErrorMessage } from '../api/client'
 import { mockProgress as data } from '../data/mockProgress'
 import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
 import { useAuth } from '../auth/useAuth'
+import { activity } from '../data/mockActivity'
+import { goalProgress, submissionText } from '../utils/activity'
 
 type Filter = 'all' | 'progress' | 'done'
 
@@ -35,6 +37,7 @@ export default function Dashboard() {
   const [generationError, setGenerationError] = useState<Record<number, string>>({})
   const [generatingLevel, setGeneratingLevel] = useState<number | null>(null)
   const s = summarize(data)
+  const goal = goalProgress(activity.exercisesToday, activity.dailyGoal)
 
   async function handleGenerateExercise(level: (typeof data.levels)[number]) {
     setGeneratingLevel(level.number)
@@ -322,6 +325,28 @@ export default function Dashboard() {
                 </div>
               ))}
             </div>
+          </section>
+          <section className={card}>
+            <h2 className="text-xl font-semibold">Daily goal</h2>
+            <div className="mt-4 flex flex-col items-center gap-4">
+              <ProgressRing value={goal.percent} display={`${goal.counted}/${goal.target}`} size={130} />
+              <p className="text-center text-muted">{goal.message}</p>
+            </div>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-xl font-semibold">Recent submissions</h2>
+            {activity.recentSubmissions.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No submissions yet. Solve your first challenge to see it here.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-line">
+                {activity.recentSubmissions.slice(0, 5).map((item) => (
+                  <li key={item.id} className="py-3">
+                    {submissionText(item)}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </aside>
       </div>
