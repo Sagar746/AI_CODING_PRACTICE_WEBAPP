@@ -6,6 +6,7 @@ import { Route, Routes } from 'react-router-dom'
 import DatabaseStatus from './components/DatabaseStatus'
 import LearnerLayout from './layouts/LearnerLayout'
 import Dashboard from './pages/Dashboard'
+import PracticePage from './pages/PracticePage'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
@@ -21,6 +22,7 @@ function App() {
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/practice" element={<PracticePage />} />
           <Route path="/account" element={<Account />} />
           <Route path="/learn/strings" element={<StringsPage />} />
           <Route path="/learn/lists" element={<ListsPage />} />

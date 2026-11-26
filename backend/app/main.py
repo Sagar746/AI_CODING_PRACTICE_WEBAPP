@@ -391,14 +391,18 @@ def generate_exercise(
 
     concepts = ", ".join(request.concepts)
     prompt = (
-        f"Create one original Python coding exercise for the {request.title} "
-        f"level. Focus on the topic {request.topic} and these concepts: "
-        f"{concepts}. Difficulty: {request.difficulty}. Keep it appropriate "
-        "for a learner at this level. Return a JSON object with exactly these "
-        "fields: title, description, instructions, starter_code, examples, "
-        "solution, explanation. examples must be a non-empty array of objects "
-        "with input and output strings. Make the solution correct and ensure "
-        "the example output matches it. Do not include markdown fences in code."
+        f"Create exactly one original Python coding exercise for the "
+        f"dashboard curriculum level '{request.title}'. The topic focus is "
+        f"'{request.topic}' and the concepts to practice are: {concepts}. "
+        f"Difficulty: {request.difficulty}. Keep the exercise within this "
+        "level: use only these concepts and basic Python constructs needed to "
+        "solve the task; do not introduce concepts from other levels. Make it "
+        "a concrete, self-contained task for a learner. Return a JSON object "
+        "with exactly these fields: title, description, instructions, "
+        "starter_code, examples, solution, explanation. examples must be a "
+        "non-empty array of objects with input and output strings. Make the "
+        "solution correct and ensure the example output matches it. Do not "
+        "include markdown fences in code."
     )
 
     try:
@@ -412,7 +416,8 @@ def generate_exercise(
                         {
                             "text": (
                                 "You create clear, beginner-friendly Python "
-                                "coding exercises. Respond only with valid JSON."
+                                "coding exercises scoped to the selected "
+                                "curriculum level. Respond only with valid JSON."
                             )
                         }
                     ]
