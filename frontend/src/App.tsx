@@ -1,9 +1,11 @@
 import StringsPage from './features/strings/StringsPage'
 import ListsPage from './features/lists/ListsPage'
 import TuplesPage from './features/tuples/TuplesPage'
+import SetsPage from './features/sets/SetsPage'
 import PyPathHome from './pages/PyPathHome'
 import { Route, Routes } from 'react-router-dom'
 import DatabaseStatus from './components/DatabaseStatus'
+import Footer from './components/Footer'
 import LearnerLayout from './layouts/LearnerLayout'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
@@ -25,9 +27,11 @@ function App() {
           <Route path="/learn/strings" element={<StringsPage />} />
           <Route path="/learn/lists" element={<ListsPage />} />
           <Route path="/learn/tuples" element={<TuplesPage />} />
+          <Route path="/learn/sets" element={<SetsPage />} />
           <Route path="*" element={<p className="text-muted">This page is coming soon.</p>} />
         </Route>
       </Routes>
+        <Footer />
       <DatabaseStatus />
     </>
   )
