@@ -151,20 +151,35 @@ export default function Dashboard() {
                           ))}
                         </ul>
                       </div>
-                      <Link
- to={
-  level.number === 5
-    ? '/learn/strings'
-    : level.number === 6
-      ? '/learn/lists'
-      : level.number === 7
-        ? '/learn/tuples'
-        : '/practice'
-}
-  className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
->
-  {actionLabel[status]}
-</Link>
+                      <div className="flex flex-wrap gap-2">
+  <Link
+    to={
+      level.number === 1
+        ? '/learn/basics'
+        : level.number === 4
+          ? '/learn/functions'
+          : level.number === 5
+            ? '/learn/strings'
+            : level.number === 6
+              ? '/learn/lists'
+              : level.number === 7
+                ? '/learn/tuples'
+                : '/practice'
+    }
+    className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
+  >
+    {actionLabel[status]}
+  </Link>
+
+  {level.number === 7 && (
+    <Link
+      to="/learn/sets"
+      className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
+    >
+      Learn Sets
+    </Link>
+  )}
+</div>
                     </div>
                     <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
                   </li>
@@ -198,14 +213,18 @@ export default function Dashboard() {
                 </div>
                 <Link
   to={
-  s.nextLevel.number === 5
-    ? '/learn/strings'
-    : s.nextLevel.number === 6
-      ? '/learn/lists'
-      : s.nextLevel.number === 7
-        ? '/learn/tuples'
-        : '/practice'
-}
+    s.nextLevel.number === 1
+      ? '/learn/basics'
+      : s.nextLevel.number === 4
+        ? '/learn/functions'
+        : s.nextLevel.number === 5
+          ? '/learn/strings'
+          : s.nextLevel.number === 6
+            ? '/learn/lists'
+            : s.nextLevel.number === 7
+              ? '/learn/tuples'
+              : '/practice'
+  }
   className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
 >
   {actionLabel[levelStatus(s.nextLevel)]}

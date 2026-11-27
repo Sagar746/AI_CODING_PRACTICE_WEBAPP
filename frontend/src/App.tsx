@@ -1,3 +1,5 @@
+import BasicsPage from './features/basics/BasicsPage'
+import FunctionsPage from './features/functions/FunctionsPage'
 import StringsPage from './features/strings/StringsPage'
 import ListsPage from './features/lists/ListsPage'
 import TuplesPage from './features/tuples/TuplesPage'
@@ -16,12 +18,14 @@ function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<PyPathHome />} />
+       <Route path="/" element={<PyPathHome />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/learn/basics" element={<BasicsPage />} />
+           <Route path="/learn/functions" element={<FunctionsPage />} />
           <Route path="/learn/strings" element={<StringsPage />} />
           <Route path="/learn/lists" element={<ListsPage />} />
           <Route path="/learn/tuples" element={<TuplesPage />} />
