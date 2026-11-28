@@ -15,7 +15,9 @@ export default function PracticePage() {
   const location = useLocation()
   const navigate = useNavigate()
   const autoGenerateStarted = useRef(false)
+  const editorRef = useRef<HTMLTextAreaElement>(null)
   const [generatingLevel, setGeneratingLevel] = useState<number | null>(null)
+  const [solutionCode, setSolutionCode] = useState('')
   const [generated, setGenerated] = useState<{
     levelNumber: number
     exercise: GeneratedExercise
@@ -46,6 +48,7 @@ export default function PracticePage() {
         concepts: level.concepts.map((concept) => concept.name),
       })
       setGenerated({ levelNumber: level.number, exercise: result })
+      setSolutionCode(result.starter_code)
     } catch (requestError) {
       setGenerationError({
         levelNumber: level.number,
@@ -80,7 +83,7 @@ export default function PracticePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div>
         <Link to="/dashboard" className="text-sm font-medium text-brand-dark hover:underline">
           &larr; Back to dashboard
@@ -130,17 +133,16 @@ export default function PracticePage() {
             Gemini is creating an exercise for {selectedLevel.title}…
           </p>
         )}
+      </section>
 
-        {exercise && (
-          <article className="flex flex-col gap-4 border-t border-line pt-5">
+      {exercise && (
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <article className="flex flex-col gap-4 rounded-xl border border-line bg-white p-6">
             <div>
               <h3 className="text-xl font-semibold">{exercise.title}</h3>
               <p className="mt-1 text-muted">{exercise.description}</p>
             </div>
             <p className="whitespace-pre-wrap">{exercise.instructions}</p>
-            <pre className="overflow-x-auto rounded-md bg-gray-900 p-4 text-sm text-white">
-              <code>{exercise.starter_code}</code>
-            </pre>
             <div className="flex flex-col gap-3">
               {exercise.examples.map((example, index) => (
                 <div key={`${index}-${example.input}`} className="text-sm">
@@ -164,8 +166,53 @@ export default function PracticePage() {
               <p className="mt-3 whitespace-pre-wrap text-sm text-muted">{exercise.explanation}</p>
             </details>
           </article>
-        )}
-      </section>
+
+          <section className="overflow-hidden rounded-xl border border-line bg-white">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <div>
+                <h3 className="font-semibold">Code editor</h3>
+                <p className="text-sm text-muted">Python</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSolutionCode(exercise.starter_code)}
+                className="rounded-md border border-line px-3 py-2 text-sm font-medium hover:bg-page"
+              >
+                Reset starter code
+              </button>
+            </div>
+            <textarea
+              ref={editorRef}
+              aria-label="Python solution editor"
+              autoCapitalize="off"
+              autoComplete="off"
+              autoCorrect="off"
+              className="min-h-[30rem] w-full resize-y bg-gray-950 p-5 font-mono text-sm leading-6 text-slate-100 outline-none focus:ring-2 focus:ring-inset focus:ring-brand"
+              onChange={(event) => setSolutionCode(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Tab') return
+
+                event.preventDefault()
+                const editor = event.currentTarget
+                const start = editor.selectionStart
+                const end = editor.selectionEnd
+                const nextCode = `${solutionCode.slice(0, start)}    ${solutionCode.slice(end)}`
+                const nextCursor = start + 4
+                setSolutionCode(nextCode)
+                requestAnimationFrame(() => {
+                  editorRef.current?.setSelectionRange(nextCursor, nextCursor)
+                })
+              }}
+              spellCheck={false}
+              value={solutionCode}
+              wrap="off"
+            />
+            <div className="border-t border-line px-5 py-3 text-xs text-muted">
+              Your work stays in this page. Running code is not available yet.
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
