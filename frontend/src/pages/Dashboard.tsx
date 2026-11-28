@@ -155,7 +155,9 @@ export default function Dashboard() {
   <Link
     to={
       level.number === 1
-        ? '/learn/basics'
+  ? '/learn/basics'
+  : level.number === 2
+    ? '/learn/conditions'
         : level.number === 4
           ? '/learn/functions'
           : level.number === 5
@@ -214,8 +216,10 @@ export default function Dashboard() {
                 <Link
   to={
     s.nextLevel.number === 1
-      ? '/learn/basics'
-      : s.nextLevel.number === 4
+  ? '/learn/basics'
+  : s.nextLevel.number === 2
+    ? '/learn/conditions'
+    : s.nextLevel.number === 4
         ? '/learn/functions'
         : s.nextLevel.number === 5
           ? '/learn/strings'
