@@ -1,0 +1,266 @@
+
+/* Lists learning page */
+
+.lists-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.lists-header {
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  border-radius: 18px;
+  padding: 32px;
+  margin-bottom: 36px;
+}
+
+.lists-level-label {
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.lists-header h1 {
+  color: #14532d;
+  font-size: 34px;
+  font-weight: 800;
+  margin: 10px 0;
+}
+
+.lists-header p:not(.lists-level-label) {
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.lists-section {
+  margin-bottom: 40px;
+}
+
+.lists-section h2 {
+  color: #1f2937;
+  font-size: 25px;
+  font-weight: 750;
+  margin-bottom: 20px;
+}
+
+.lists-lesson-card,
+.lists-exercise-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+.lists-lesson-card h3,
+.lists-exercise-card h3 {
+  color: #1f2937;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.lists-explanation {
+  color: #4b5563;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+
+.lists-code-box {
+  background: #111827;
+  border-radius: 10px;
+  padding: 20px;
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.lists-code-box pre {
+  color: #f9fafb;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+.lists-code-label {
+  color: #86efac;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.lists-output-box {
+  background: #f0fdf4;
+  border-radius: 9px;
+  padding: 15px;
+  margin-top: 15px;
+}
+
+.lists-output-box strong {
+  color: #166534;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.lists-output-box pre {
+  color: #15803d;
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+
+.lists-key-point {
+  background: #f9fafb;
+  border-left: 4px solid #16a34a;
+  padding: 14px;
+  margin-top: 16px;
+  color: #374151;
+  line-height: 1.6;
+}
+
+.lists-options {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.lists-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.lists-option:hover {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.lists-option.selected {
+  border-color: #16a34a;
+  background: #ecfdf5;
+}
+
+.lists-option.correct {
+  border-color: #16a34a;
+  background: #dcfce7;
+}
+
+.lists-option.incorrect {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.lists-correct-label {
+  float: right;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.lists-incorrect-label {
+  float: right;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.lists-feedback {
+  color: #4b5563;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.lists-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.lists-button {
+  padding: 12px 22px;
+  border-radius: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+}
+
+.lists-button.primary {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.lists-button.primary:hover {
+  background: #166534;
+}
+
+.lists-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lists-button.secondary {
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  color: #374151;
+}
+
+.lists-result {
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  padding: 22px;
+  margin-top: 24px;
+}
+
+.lists-result h3 {
+  color: #14532d;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.lists-result p {
+  color: #166534;
+  margin-top: 8px;
+}
+
+.lists-back-link {
+  display: inline-block;
+  margin-top: 36px;
+  padding: 12px 22px;
+  border: 1px solid #d1d5db;
+  border-radius: 9px;
+  color: #374151;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lists-back-link:hover {
+  background: #f9fafb;
+}
+
+@media (max-width: 640px) {
+  .lists-page {
+    padding: 20px 14px;
+  }
+
+  .lists-header {
+    padding: 22px;
+  }
+
+  .lists-header h1 {
+    font-size: 28px;
+  }
+
+  .lists-lesson-card,
+  .lists-exercise-card {
+    padding: 18px;
+  }
+}
