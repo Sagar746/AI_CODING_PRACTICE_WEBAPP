@@ -4,6 +4,9 @@ import ProgressBar from '../components/ProgressBar'
 import ProgressRing from '../components/ProgressRing'
 import { mockProgress as data } from '../data/mockProgress'
 import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
+import { useAuth } from '../auth/useAuth'
+import { activity } from '../data/mockActivity'
+import { goalProgress, submissionText } from '../utils/activity'
 
 type Filter = 'all' | 'progress' | 'done'
 
@@ -24,8 +27,11 @@ const card = 'rounded-xl border border-line bg-white p-6'
 const ESTIMATED_MINUTES = 8 // placeholder until the backend provides challenge times
 
 export default function Dashboard() {
+  const { user } = useAuth()
+  const firstName = user?.username?.trim().split(' ')[0] || data.userName
   const [filter, setFilter] = useState<Filter>('all')
   const s = summarize(data)
+  const goal = goalProgress(activity.exercisesToday, activity.dailyGoal)
 
   const visibleLevels = data.levels.filter((level) => {
     const status = levelStatus(level)
@@ -56,12 +62,13 @@ export default function Dashboard() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-4xl font-bold">Hi, {data.userName}</h1>
+          <h1 className="text-4xl font-bold">Hi, {firstName}</h1>
           <p className="mt-2 text-lg text-muted">{subtitle}</p>
         </div>
         {s.nextLevel && (
           <Link
-            to="/practice"
+            to={`/practice?level=${s.nextLevel.number}`}
+            state={{ autoGenerate: true }}
             className="rounded-lg bg-brand px-8 py-4 text-center text-lg font-semibold text-white hover:bg-brand-dark"
           >
             {s.started ? 'Continue' : 'Start'} {s.nextLevel.title}
@@ -151,37 +158,13 @@ export default function Dashboard() {
                           ))}
                         </ul>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-  <Link
-    to={
-      level.number === 1
-  ? '/learn/basics'
-  : level.number === 2
-    ? '/learn/conditions'
-        : level.number === 4
-          ? '/learn/functions'
-          : level.number === 5
-            ? '/learn/strings'
-            : level.number === 6
-              ? '/learn/lists'
-              : level.number === 7
-                ? '/learn/tuples'
-                : '/practice'
-    }
-    className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
-  >
-    {actionLabel[status]}
-  </Link>
-
-  {level.number === 7 && (
-    <Link
-      to="/learn/sets"
-      className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
-    >
-      Learn Sets
-    </Link>
-  )}
-</div>
+                      <Link
+                        to={`/practice?level=${level.number}`}
+                        state={{ autoGenerate: true }}
+                        className="rounded-lg border border-line px-5 py-3 font-medium hover:bg-gray-50"
+                      >
+                        {actionLabel[status]}
+                      </Link>
                     </div>
                     <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
                   </li>
@@ -215,20 +198,14 @@ export default function Dashboard() {
                 </div>
                 <Link
   to={
-    s.nextLevel.number === 1
-  ? '/learn/basics'
-  : s.nextLevel.number === 2
-    ? '/learn/conditions'
-    : s.nextLevel.number === 4
-        ? '/learn/functions'
-        : s.nextLevel.number === 5
-          ? '/learn/strings'
-          : s.nextLevel.number === 6
-            ? '/learn/lists'
-            : s.nextLevel.number === 7
-              ? '/learn/tuples'
-              : '/practice'
-  }
+  s.nextLevel.number === 5
+    ? '/learn/strings'
+    : s.nextLevel.number === 6
+      ? '/learn/lists'
+      : s.nextLevel.number === 7
+        ? '/learn/tuples'
+        : '/practice'
+}
   className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
 >
   {actionLabel[levelStatus(s.nextLevel)]}
@@ -257,6 +234,28 @@ export default function Dashboard() {
                 </div>
               ))}
             </div>
+          </section>
+          <section className={card}>
+            <h2 className="text-xl font-semibold">Daily goal</h2>
+            <div className="mt-4 flex flex-col items-center gap-4">
+              <ProgressRing value={goal.percent} display={`${goal.counted}/${goal.target}`} size={130} />
+              <p className="text-center text-muted">{goal.message}</p>
+            </div>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-xl font-semibold">Recent submissions</h2>
+            {activity.recentSubmissions.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No submissions yet. Solve your first challenge to see it here.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-line">
+                {activity.recentSubmissions.slice(0, 5).map((item) => (
+                  <li key={item.id} className="py-3">
+                    {submissionText(item)}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </aside>
       </div>

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserCreate(BaseModel):
@@ -50,6 +50,10 @@ class LoginResponse(BaseModel):
     user: UserResponse
 
 
+class LogoutResponse(BaseModel):
+    message: str
+
+
 ExerciseDifficulty = Literal["easy", "medium", "hard"]
 ExerciseStatus = Literal["not_started", "in_progress", "completed"]
 
@@ -62,6 +66,28 @@ class ExerciseCreate(BaseModel):
     options: list[str] | None = None
     correct_answer: str | None = None
     explanation: str | None = None
+
+
+class ExerciseGenerationRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    topic: str = Field(min_length=1, max_length=300)
+    difficulty: ExerciseDifficulty
+    concepts: list[str] = Field(min_length=1, max_length=8)
+
+
+class ExerciseExample(BaseModel):
+    input: str
+    output: str
+
+
+class GeneratedExercise(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1)
+    instructions: str = Field(min_length=1)
+    starter_code: str = Field(min_length=1)
+    examples: list[ExerciseExample] = Field(min_length=1, max_length=3)
+    solution: str = Field(min_length=1)
+    explanation: str = Field(min_length=1)
 
 
 class ExerciseUpdate(BaseModel):

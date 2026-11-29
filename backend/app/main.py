@@ -1,13 +1,19 @@
 
 import hashlib
+import json
+import logging
 import os
+import re
 import secrets
 import smtplib
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from pathlib import Path
 
 import bcrypt
+import httpx
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -15,9 +21,12 @@ from jose import JWTError, jwt
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import User, create_database_tables, engine
+from app.database import RevokedToken, User, create_database_tables, engine
 from app.schemas import (
     LoginResponse,
+    ExerciseGenerationRequest,
+    GeneratedExercise,
+    LogoutResponse,
     RegisterResponse,
     UserCreate,
     UserLogin,
@@ -26,6 +35,9 @@ from app.schemas import (
     VerificationResponse,
 )
 
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+logger = logging.getLogger(__name__)
 JWT_ALGORITHM = "HS256"
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -123,6 +135,16 @@ def _get_current_user(
         ) from error
 
     with Session(engine) as session:
+        revoked_token = session.get(
+            RevokedToken,
+            _token_hash(credentials.credentials),
+        )
+        if revoked_token is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         user = session.get(User, user_id_value)
         if user is None or not user.is_verified:
             raise HTTPException(
@@ -307,9 +329,200 @@ def login_user(credentials: UserLogin):
     )
 
 
+@app.post(
+    "/auth/logout",
+    response_model=LogoutResponse,
+    dependencies=[Depends(_get_current_user)],
+)
+def logout_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = jwt.decode(
+        credentials.credentials,
+        _jwt_secret(),
+        algorithms=[JWT_ALGORITHM],
+    )
+    expires_at = datetime.fromtimestamp(
+        payload["exp"],
+        timezone.utc,
+    ).replace(tzinfo=None)
+
+    with Session(engine) as session:
+        session.add(
+            RevokedToken(
+                token_hash=_token_hash(credentials.credentials),
+                expires_at=expires_at,
+            )
+        )
+        session.query(RevokedToken).filter(
+            RevokedToken.expires_at <= _now()
+        ).delete(synchronize_session=False)
+        session.commit()
+
+    return LogoutResponse(message="Logged out successfully.")
+
+
 @app.get("/auth/me", response_model=UserResponse)
 def get_current_user(current_user: UserResponse = Depends(_get_current_user)):
     return current_user
+
+
+@app.delete("/auth/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_current_user(
+    current_user: UserResponse = Depends(_get_current_user),
+) -> None:
+    with Session(engine) as session:
+        user = session.get(User, current_user.id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        session.delete(user)
+        session.commit()
+
+
+@app.post(
+    "/exercises/generate",
+    response_model=GeneratedExercise,
+)
+def generate_exercise(
+    request: ExerciseGenerationRequest,
+    _: UserResponse = Depends(_get_current_user),
+) -> GeneratedExercise:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Exercise generation is not configured. Set GEMINI_API_KEY in backend/.env.",
+        )
+
+    concepts = ", ".join(request.concepts)
+    prompt = (
+        f"Create exactly one original Python coding exercise for the "
+        f"dashboard curriculum level '{request.title}'. The topic focus is "
+        f"'{request.topic}' and the concepts to practice are: {concepts}. "
+        f"Difficulty: {request.difficulty}. Keep the exercise within this "
+        "level: use only these concepts and basic Python constructs needed to "
+        "solve the task; do not introduce concepts from other levels. Make it "
+        "a concrete, self-contained task for a learner. Return a JSON object "
+        "with exactly these fields: title, description, instructions, "
+        "starter_code, examples, solution, explanation. examples must be a "
+        "non-empty array of objects with input and output strings. Make the "
+        "solution correct and ensure the example output matches it. Do not "
+        "include markdown fences in code."
+    )
+
+    try:
+        model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        response = httpx.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            headers={"x-goog-api-key": api_key},
+            json={
+                "systemInstruction": {
+                    "parts": [
+                        {
+                            "text": (
+                                "You create clear, beginner-friendly Python "
+                                "coding exercises scoped to the selected "
+                                "curriculum level. Respond only with valid JSON."
+                            )
+                        }
+                    ]
+                },
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseMimeType": "application/json"},
+            },
+            timeout=30.0,
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        provider_status = error.response.status_code
+        try:
+            provider_payload = error.response.json()
+        except ValueError:
+            provider_payload = {}
+        provider_error = (
+            provider_payload.get("error", {})
+            if isinstance(provider_payload, dict)
+            else {}
+        )
+        provider_code = (
+            provider_error.get("status", provider_error.get("code"))
+            if isinstance(provider_error, dict)
+            else None
+        )
+        if isinstance(provider_code, int):
+            provider_code = str(provider_code)
+        if not isinstance(provider_code, str):
+            provider_code = "unknown"
+        elif not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", provider_code):
+            provider_code = "unknown"
+        logger.warning(
+            "Gemini exercise generation failed: HTTP %s, error code %s",
+            provider_status,
+            provider_code[:80],
+        )
+        if provider_status == 401:
+            detail = "Gemini rejected the API key (HTTP 401). Check GEMINI_API_KEY in backend/.env."
+        elif provider_status == 403:
+            detail = "Gemini denied this request (HTTP 403). Check that the key is enabled for the Gemini API and the project has access."
+        elif provider_status == 404:
+            detail = "Gemini could not find the requested model (HTTP 404). Check GEMINI_MODEL."
+        elif provider_status == 429:
+            detail = "Gemini rate limit or usage quota reached (HTTP 429). Check your Google AI Studio usage and billing."
+        else:
+            detail = (
+                f"Gemini returned HTTP {provider_status} "
+                f"({provider_code}). Check the backend log for this error code."
+            )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=detail,
+        ) from error
+    except httpx.RequestError as error:
+        logger.warning(
+            "Could not connect to Gemini during exercise generation: %s",
+            type(error).__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not connect to Gemini. Check the backend's internet connection and try again.",
+        ) from error
+
+    try:
+        response_payload = response.json()
+        candidates = (
+            response_payload.get("candidates", [])
+            if isinstance(response_payload, dict)
+            else []
+        )
+        parts = (
+            candidates[0].get("content", {}).get("parts", [])
+            if candidates and isinstance(candidates[0], dict)
+            else []
+        )
+        content = "".join(
+            part["text"]
+            for part in parts
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        )
+        if not content:
+            raise ValueError("The AI provider returned no exercise content.")
+        return GeneratedExercise.model_validate(json.loads(content))
+    except (IndexError, KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The AI provider returned an invalid exercise. Please try again.",
+        ) from error
 
 
 @app.get("/")
