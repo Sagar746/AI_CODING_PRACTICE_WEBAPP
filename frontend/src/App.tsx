@@ -23,14 +23,14 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
-        <Route element={<LearnerLayout />}>
+                      <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/learn/basics" element={<BasicsPage />} />
           <Route path="/learn/conditions" element={<ConditionsPage />} />
            <Route path="/learn/functions" element={<FunctionsPage />} />
-          <Route path="/learn/strings" element={<StringsPage />} />
-          <Route path="/learn/lists" element={<ListsPage />} />
-          <Route path="/learn/tuples" element={<TuplesPage />} />
+           <Route path="/learn/strings" element={<StringsPage />} />
+           <Route path="/learn/lists" element={<ListsPage />} />
+           <Route path="/learn/tuples" element={<TuplesPage />} />
           <Route path="/learn/sets" element={<SetsPage />} />
           <Route path="*" element={<p className="text-muted">This page is coming soon.</p>} />
         </Route>

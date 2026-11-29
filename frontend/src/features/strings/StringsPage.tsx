@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import './StringsPage.css'
 import {
   stringsLessons,
   stringsExercises,
@@ -23,74 +24,63 @@ function StringsPage() {
   }
 
   return (
-    <main className="functions-page">
-      <header className="functions-header">
-        <p className="level-label">
+    <main className="strings-page">
+      <header className="strings-header">
+        <p className="strings-level-label">
           LEVEL 5 · PYTHON
         </p>
 
-        <h1 className="mt-2 text-3xl font-bold text-gray-900">
-          Strings
-        </h1>
+        <h1>Strings</h1>
 
-        <p className="mt-2 text-gray-600">
+        <p>
           Learn how to work with text, access characters,
           slice strings, and manipulate text in Python.
         </p>
       </header>
 
-      <section className="functions-section">
-        <h2 className="text-2xl font-bold text-gray-900">
-          Learn the concepts
-        </h2>
+      <section className="strings-section">
+        <h2>Learn the concepts</h2>
 
         {stringsLessons.map((lesson) => (
           <article
             key={lesson.id}
-            className="lesson-card"
+            className="strings-lesson-card"
           >
-            <h3 className="text-xl font-semibold text-gray-900">
+            <h3>
               {lesson.id}. {lesson.title}
             </h3>
 
-            <p className="lesson-explanation">
+            <p className="strings-explanation">
               {lesson.explanation}
             </p>
 
-            <div className="code-example">
-              <p className="code-label">
+            <div className="strings-code-box">
+              <p className="strings-code-label">
                 PYTHON EXAMPLE
               </p>
 
-              <pre className="text-sm text-white">
+              <pre>
                 <code>{lesson.example}</code>
               </pre>
             </div>
 
-            <div className="output-box">
-              <p className="text-sm font-semibold text-gray-700">
-                Expected output
-              </p>
-
-              <pre className="mt-2 text-sm text-green-700">
-                {lesson.expectedOutput}
-              </pre>
+            <div className="strings-output-box">
+              <strong>Expected output</strong>
+              <pre>{lesson.expectedOutput}</pre>
             </div>
 
-            <p className="key-point">
+            <p className="strings-key-point">
               <strong>Remember:</strong> {lesson.keyPoint}
             </p>
           </article>
         ))}
       </section>
 
-      <section className="space-y-5">
+      <section className="strings-section">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">
-            Test your knowledge
-          </h2>
+          <h2>Test your knowledge</h2>
 
-          <p className="mt-1 text-gray-600">
+          <p className="strings-explanation">
             Answer all three questions to check your understanding.
           </p>
         </div>
@@ -98,13 +88,13 @@ function StringsPage() {
         {stringsExercises.map((exercise) => (
           <article
             key={exercise.id}
-            className="exercise-card"
+            className="strings-exercise-card"
           >
-            <h3 className="font-semibold text-gray-900">
+            <h3>
               {exercise.id}. {exercise.question}
             </h3>
 
-            <div className="mt-4 space-y-3">
+            <div className="strings-options">
               {exercise.options.map((option) => {
                 const isSelected = answers[exercise.id] === option
                 const isCorrect = option === exercise.correctAnswer
@@ -114,7 +104,7 @@ function StringsPage() {
                     key={option}
                     type="button"
                     onClick={() => handleAnswer(exercise.id, option)}
-                    className={`exercise-option ${
+                    className={`strings-option ${
                       showResults && isCorrect
                         ? 'correct'
                         : showResults && isSelected
@@ -127,13 +117,13 @@ function StringsPage() {
                     {option}
 
                     {showResults && isCorrect && (
-                      <span className="float-right font-semibold text-green-700">
+                      <span className="strings-correct-label">
                         ✓ Correct
                       </span>
                     )}
 
                     {showResults && isSelected && !isCorrect && (
-                      <span className="float-right font-semibold text-red-600">
+                      <span className="strings-incorrect-label">
                         ✗ Incorrect
                       </span>
                     )}
@@ -143,21 +133,21 @@ function StringsPage() {
             </div>
 
             {showResults && (
-              <p className="mt-4 text-sm text-gray-600">
+              <p className="strings-feedback">
                 {exercise.explanation}
               </p>
             )}
           </article>
         ))}
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="strings-actions">
           <button
             type="button"
             onClick={() => setShowResults(true)}
             disabled={
               Object.keys(answers).length !== stringsExercises.length
             }
-            className="rounded-lg bg-green-700 px-6 py-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="strings-button primary"
           >
             Check my answers
           </button>
@@ -168,19 +158,19 @@ function StringsPage() {
               setAnswers({})
               setShowResults(false)
             }}
-            className="rounded-lg border border-gray-300 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+            className="strings-button secondary"
           >
             Try again
           </button>
         </div>
 
         {showResults && (
-          <div className="rounded-xl bg-green-50 p-5">
-            <h3 className="text-xl font-bold text-green-900">
+          <div className="strings-result">
+            <h3>
               Your score: {score} / {stringsExercises.length}
             </h3>
 
-            <p className="mt-1 text-green-800">
+            <p>
               {score === stringsExercises.length
                 ? 'Excellent! You answered every question correctly.'
                 : 'Good effort! Review the explanations and try again.'}
@@ -189,14 +179,9 @@ function StringsPage() {
         )}
       </section>
 
-      <div className="mt-10 flex justify-between border-t border-gray-200 pt-6">
-        <Link
-          to="/dashboard"
-          className="rounded-lg border border-gray-300 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50"
-        >
-          ← Back to Dashboard
-        </Link>
-      </div>
+      <Link to="/dashboard" className="strings-back-link">
+        ← Back to Dashboard
+      </Link>
     </main>
   )
 }
