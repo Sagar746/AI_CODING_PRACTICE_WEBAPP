@@ -123,6 +123,10 @@ The backend loads this file on startup; restart the backend after adding or
 changing the key. `backend/.env` is ignored by Git. Never add the API key to
 the frontend environment or commit it to Git.
 
+Generated exercises include console input/output examples. The frontend runs
+learner code against those examples in a browser Web Worker using Pyodide.
+Learners can submit an exercise as completed only after all examples pass.
+
 ### 2. Start the frontend
 
 Open a second terminal from the project root:
@@ -185,6 +189,7 @@ AI_CODING_PRACTICE_WEBAPP/
 | `POST` | `/auth/login` | Returns a JWT after email activation |
 | `GET` | `/auth/me` | Returns the authenticated user (`Authorization: Bearer <token>`) |
 | `POST` | `/exercises/generate` | Generates a Python exercise for an authenticated learner's selected level |
+| `POST` | `/exercises/{exercise_id}/complete` | Saves a learner's completed exercise |
 | `GET` | `/docs` | Opens the interactive Swagger API documentation |
 
 ## 🛠️ Troubleshooting
