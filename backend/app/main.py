@@ -5,19 +5,20 @@ import logging
 import os
 import re
 import secrets
-import smtplib
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
+from html import escape
 from pathlib import Path
 
 import bcrypt
 import httpx
+import resend
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
+from resend.exceptions import ResendError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -156,39 +157,37 @@ def _get_current_user(
 
 
 def _send_verification_email(email: str, url: str) -> bool:
-    smtp_host = os.getenv("SMTP_HOST")
-    if not smtp_host:
+    api_key = os.getenv("RESEND_API_KEY")
+    from_email = os.getenv("RESEND_FROM_EMAIL")
+    if not api_key or not from_email:
         return False
 
-    required_settings = ("SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM")
-    missing_settings = [name for name in required_settings if not os.getenv(name)]
-    if missing_settings:
-        raise RuntimeError(
-            "Missing SMTP settings: " + ", ".join(missing_settings)
-        )
-
-    message = EmailMessage()
-    message["Subject"] = "Verify your AI Coding Practice account"
-    message["From"] = os.environ["SMTP_FROM"]
-    message["To"] = email
-    message.set_content(
-        "Welcome to AI Coding Practice. Verify your email address using this "
-        f"link:\n\n{url}\n\nThis link expires soon."
-    )
-
-    with smtplib.SMTP(
-        smtp_host, int(os.getenv("SMTP_PORT", "587")), timeout=15
-    ) as smtp:
-        smtp.starttls()
-        smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
-        smtp.send_message(message)
+    resend.api_key = api_key
+    safe_url = escape(url, quote=True)
+    params: resend.Emails.SendParams = {
+        "from": from_email,
+        "to": [email],
+        "subject": "Verify your AI Coding Practice account",
+        "html": (
+            "<p>Welcome to AI Coding Practice.</p>"
+            "<p>Verify your email address using this link:</p>"
+            f'<p><a href="{safe_url}">Verify your email</a></p>'
+            "<p>This link expires soon.</p>"
+        ),
+        "text": (
+            "Welcome to AI Coding Practice. Verify your email address using "
+            f"this link:\n\n{url}\n\nThis link expires soon."
+        ),
+    }
+    resend.Emails.send(params)
     return True
 
 
 def _deliver_verification(email: str, url: str) -> str | None:
     try:
         sent = _send_verification_email(email, url)
-    except (OSError, RuntimeError, smtplib.SMTPException) as error:
+    except (OSError, ResendError) as error:
+        logger.exception("Unable to send verification email through Resend.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Unable to send the verification email.",
