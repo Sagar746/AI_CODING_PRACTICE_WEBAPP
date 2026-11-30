@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app import main
-from app.database import Base, User
+from app.database import Base, Exercise, User
 
 
 @pytest.fixture
@@ -88,7 +88,9 @@ def test_generate_exercise_uses_gemini_and_returns_valid_exercise(
     )
 
     assert response.status_code == 200
-    assert response.json() == exercise
+    response_exercise = response.json()
+    exercise_id = response_exercise.pop("exercise_id")
+    assert response_exercise == exercise
     assert len(calls) == 1
     assert calls[0]["url"] == (
         "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -101,6 +103,11 @@ def test_generate_exercise_uses_gemini_and_returns_valid_exercise(
     assert request_payload["generationConfig"] == {
         "responseMimeType": "application/json"
     }
+    with Session(main.engine) as session:
+        saved_exercise = session.get(Exercise, exercise_id)
+        assert saved_exercise is not None
+        assert saved_exercise.topic == "Strings"
+        assert saved_exercise.correct_answer == exercise["solution"]
 
 
 @pytest.mark.parametrize(
@@ -244,3 +251,71 @@ def test_generate_exercise_reports_safe_provider_error(
     assert response.status_code == 502
     assert expected_detail in response.json()["detail"]
     assert "test-api-key" not in response.json()["detail"]
+
+
+def test_complete_exercise_persists_completion_for_owner(
+    client: TestClient,
+) -> None:
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        exercise = Exercise(
+            user_id=user.id,
+            title="Print a greeting",
+            topic="Basics",
+            difficulty="easy",
+            question="Read a name and print a greeting.",
+            correct_answer="print('Hello')",
+            explanation="Use print to display text.",
+        )
+        session.add(exercise)
+        session.commit()
+        session.refresh(exercise)
+        exercise_id = exercise.id
+
+    response = client.post(
+        f"/exercises/{exercise_id}/complete",
+        json={"user_answer": "name = input()\nprint(f'Hello, {name}!')"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["exercise_id"] == exercise_id
+    assert response.json()["status"] == "completed"
+    assert response.json()["is_completed"] is True
+    with Session(main.engine) as session:
+        completed_exercise = session.get(Exercise, exercise_id)
+        assert completed_exercise is not None
+        assert completed_exercise.is_completed is True
+        assert completed_exercise.status == "completed"
+        assert completed_exercise.attempt_count == 1
+        assert completed_exercise.user_answer == "name = input()\nprint(f'Hello, {name}!')"
+        assert completed_exercise.completed_at is not None
+
+
+def test_complete_exercise_is_not_visible_to_another_user(
+    client: TestClient,
+) -> None:
+    with Session(main.engine) as session:
+        other_user = User(
+            username="other",
+            email="other@example.com",
+            is_verified=True,
+        )
+        session.add(other_user)
+        session.flush()
+        exercise = Exercise(
+            user_id=other_user.id,
+            title="Private exercise",
+            topic="Basics",
+            difficulty="easy",
+            question="Private question",
+        )
+        session.add(exercise)
+        session.commit()
+        exercise_id = exercise.id
+
+    response = client.post(
+        f"/exercises/{exercise_id}/complete",
+        json={"user_answer": "print('done')"},
+    )
+
+    assert response.status_code == 404

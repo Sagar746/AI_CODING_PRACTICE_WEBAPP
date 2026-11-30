@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
-import { generateExercise, type GeneratedExercise } from '../api/exercises'
+import { completeExercise, generateExercise, type GeneratedExercise } from '../api/exercises'
 import { mockProgress as data } from '../data/mockProgress'
+import { runPythonExamples, type PythonTestResult } from '../utils/runPythonExamples'
 
 const apiDifficulty = { Easy: 'easy', Medium: 'medium', Hard: 'hard' } as const
 
@@ -14,10 +15,19 @@ export default function PracticePage() {
   const selectedLevel = data.levels.find((level) => level.number === levelNumber) ?? null
   const location = useLocation()
   const navigate = useNavigate()
-  const autoGenerateStarted = useRef(false)
+  const autoGenerateStarted = useRef<number | null>(null)
   const editorRef = useRef<HTMLTextAreaElement>(null)
   const [generatingLevel, setGeneratingLevel] = useState<number | null>(null)
+  const [runningTests, setRunningTests] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [solutionCode, setSolutionCode] = useState('')
+  const [testResults, setTestResults] = useState<{
+    exerciseId: number
+    results: PythonTestResult[]
+  } | null>(null)
+  const [runError, setRunError] = useState<string | null>(null)
+  const [submissionError, setSubmissionError] = useState<string | null>(null)
+  const [completedExerciseId, setCompletedExerciseId] = useState<number | null>(null)
   const [generated, setGenerated] = useState<{
     levelNumber: number
     exercise: GeneratedExercise
@@ -35,10 +45,23 @@ export default function PracticePage() {
     selectedLevel && generationError?.levelNumber === selectedLevel.number
       ? generationError.message
       : null
+  const allTestsPassed =
+    exercise !== null &&
+    testResults?.exerciseId === exercise.exercise_id &&
+    testResults.results.length === exercise.examples.length &&
+    testResults.results.every((result) => result.passed)
+  const isCompleted = exercise !== null && completedExerciseId === exercise.exercise_id
+  const nextLevel = selectedLevel
+    ? data.levels.find((level) => level.number > selectedLevel.number) ?? null
+    : null
 
   const handleGenerate = useCallback(async (level: (typeof data.levels)[number]) => {
     setGeneratingLevel(level.number)
     setGenerationError(null)
+    setTestResults(null)
+    setRunError(null)
+    setSubmissionError(null)
+    setCompletedExerciseId(null)
 
     try {
       const result = await generateExercise({
@@ -61,12 +84,53 @@ export default function PracticePage() {
 
   useEffect(() => {
     const state = location.state as RouterState
-    if (!state?.autoGenerate || !selectedLevel || autoGenerateStarted.current) return
+    if (
+      !state?.autoGenerate ||
+      !selectedLevel ||
+      autoGenerateStarted.current === selectedLevel.number
+    ) {
+      return
+    }
 
-    autoGenerateStarted.current = true
+    autoGenerateStarted.current = selectedLevel.number
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
     void handleGenerate(selectedLevel)
   }, [handleGenerate, location.pathname, location.search, location.state, navigate, selectedLevel])
+
+  const handleRunTests = useCallback(async () => {
+    if (!exercise) return
+
+    setRunningTests(true)
+    setRunError(null)
+    setTestResults(null)
+
+    try {
+      const results = await runPythonExamples(solutionCode, exercise.examples)
+      setTestResults({ exerciseId: exercise.exercise_id, results })
+    } catch (runError) {
+      setRunError(
+        runError instanceof Error ? runError.message : getErrorMessage(runError),
+      )
+    } finally {
+      setRunningTests(false)
+    }
+  }, [exercise, solutionCode])
+
+  const handleSubmit = useCallback(async () => {
+    if (!exercise || !allTestsPassed) return
+
+    setSubmitting(true)
+    setSubmissionError(null)
+
+    try {
+      await completeExercise(exercise.exercise_id, solutionCode)
+      setCompletedExerciseId(exercise.exercise_id)
+    } catch (submitError) {
+      setSubmissionError(getErrorMessage(submitError))
+    } finally {
+      setSubmitting(false)
+    }
+  }, [allTestsPassed, exercise, solutionCode])
 
   if (!selectedLevel) {
     return (
@@ -111,7 +175,7 @@ export default function PracticePage() {
 
         <button
           type="button"
-          disabled={generatingLevel !== null}
+          disabled={generatingLevel !== null || runningTests || submitting}
           onClick={() => void handleGenerate(selectedLevel)}
           className="self-start rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:opacity-60"
         >
@@ -175,7 +239,12 @@ export default function PracticePage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSolutionCode(exercise.starter_code)}
+                disabled={isCompleted || runningTests}
+                onClick={() => {
+                  setSolutionCode(exercise.starter_code)
+                  setTestResults(null)
+                  setRunError(null)
+                }}
                 className="rounded-md border border-line px-3 py-2 text-sm font-medium hover:bg-page"
               >
                 Reset starter code
@@ -188,9 +257,13 @@ export default function PracticePage() {
               autoComplete="off"
               autoCorrect="off"
               className="min-h-[30rem] w-full resize-y bg-gray-950 p-5 font-mono text-sm leading-6 text-slate-100 outline-none focus:ring-2 focus:ring-inset focus:ring-brand"
-              onChange={(event) => setSolutionCode(event.target.value)}
+              onChange={(event) => {
+                setSolutionCode(event.target.value)
+                setTestResults(null)
+                setRunError(null)
+              }}
               onKeyDown={(event) => {
-                if (event.key !== 'Tab') return
+                if (event.key !== 'Tab' || isCompleted || runningTests) return
 
                 event.preventDefault()
                 const editor = event.currentTarget
@@ -199,19 +272,122 @@ export default function PracticePage() {
                 const nextCode = `${solutionCode.slice(0, start)}    ${solutionCode.slice(end)}`
                 const nextCursor = start + 4
                 setSolutionCode(nextCode)
+                setTestResults(null)
+                setRunError(null)
                 requestAnimationFrame(() => {
                   editorRef.current?.setSelectionRange(nextCursor, nextCursor)
                 })
               }}
+              readOnly={isCompleted || runningTests}
               spellCheck={false}
               value={solutionCode}
               wrap="off"
             />
-            <div className="border-t border-line px-5 py-3 text-xs text-muted">
-              Your work stays in this page. Running code is not available yet.
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+              <p className="text-xs text-muted">
+                Runs locally in a browser worker against the examples.
+              </p>
+              <button
+                type="button"
+                disabled={runningTests || submitting || isCompleted || !solutionCode.trim()}
+                onClick={() => void handleRunTests()}
+                className="rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:opacity-60"
+              >
+                {runningTests ? 'Running tests…' : 'Run tests'}
+              </button>
             </div>
+            {runError && (
+              <p role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                {runError}
+              </p>
+            )}
+            {testResults?.exerciseId === exercise.exercise_id && (
+              <div className="flex flex-col gap-3 border-t border-line p-5">
+                <h4 className="font-semibold">
+                  {allTestsPassed
+                    ? 'All example tests passed'
+                    : 'Some example tests failed'}
+                </h4>
+                {testResults.results.map((result, index) => (
+                  <div
+                    key={`${index}-${result.input}`}
+                    className="rounded-lg border border-line p-3 text-sm"
+                  >
+                    <p className={result.passed ? 'font-semibold text-green-700' : 'font-semibold text-red-700'}>
+                      Test {index + 1}: {result.passed ? 'Passed' : 'Failed'}
+                    </p>
+                    {result.error ? (
+                      <p className="mt-2 whitespace-pre-wrap text-red-700">{result.error}</p>
+                    ) : (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <p className="font-medium">Expected output</p>
+                          <pre className="mt-1 overflow-x-auto rounded bg-page p-2">
+                            <code>{result.output || '(no output)'}</code>
+                          </pre>
+                        </div>
+                        <div>
+                          <p className="font-medium">Your output</p>
+                          <pre className="mt-1 overflow-x-auto rounded bg-page p-2">
+                            <code>{result.actual || '(no output)'}</code>
+                          </pre>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
+      )}
+
+      {exercise && !isCompleted && (
+        <div className="flex flex-col items-start gap-3">
+          {submissionError && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+              {submissionError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!allTestsPassed || submitting}
+            onClick={() => void handleSubmit()}
+            className="rounded-lg bg-brand px-6 py-3 font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? 'Submitting…' : 'Submit as completed'}
+          </button>
+          {!allTestsPassed && (
+            <p className="text-sm text-muted">
+              Pass every example test before submitting this exercise.
+            </p>
+          )}
+        </div>
+      )}
+
+      {exercise && isCompleted && (
+        <section
+          role="status"
+          className="flex flex-col items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-6"
+        >
+          <h3 className="text-xl font-semibold text-green-800">Exercise completed!</h3>
+          {nextLevel ? (
+            <Link
+              to={`/practice?level=${nextLevel.number}`}
+              state={{ autoGenerate: true }}
+              className="rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark"
+            >
+              Continue to {nextLevel.title}
+            </Link>
+          ) : (
+            <Link
+              to="/dashboard"
+              className="rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark"
+            >
+              Return to dashboard
+            </Link>
+          )}
+        </section>
       )}
     </div>
   )

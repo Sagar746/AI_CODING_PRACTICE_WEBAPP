@@ -3,6 +3,7 @@ import { api } from './client'
 export type ExerciseDifficulty = 'easy' | 'medium' | 'hard'
 
 export type GeneratedExercise = {
+  exercise_id: number
   title: string
   description: string
   instructions: string
@@ -12,6 +13,13 @@ export type GeneratedExercise = {
   explanation: string
 }
 
+export type ExerciseCompletion = {
+  exercise_id: number
+  status: 'completed'
+  is_completed: boolean
+  completed_at: string
+}
+
 export async function generateExercise(input: {
   title: string
   topic: string
@@ -19,5 +27,13 @@ export async function generateExercise(input: {
   concepts: string[]
 }) {
   const { data } = await api.post<GeneratedExercise>('/exercises/generate', input)
+  return data
+}
+
+export async function completeExercise(exerciseId: number, userAnswer: string) {
+  const { data } = await api.post<ExerciseCompletion>(
+    `/exercises/${exerciseId}/complete`,
+    { user_answer: userAnswer },
+  )
   return data
 }

@@ -21,11 +21,13 @@ from jose import JWTError, jwt
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import RevokedToken, User, create_database_tables, engine
+from app.database import Exercise, RevokedToken, User, create_database_tables, engine
 from app.schemas import (
-    LoginResponse,
+    ExerciseCompletionRequest,
+    ExerciseCompletionResponse,
     ExerciseGenerationRequest,
     GeneratedExercise,
+    LoginResponse,
     LogoutResponse,
     RegisterResponse,
     UserCreate,
@@ -396,7 +398,7 @@ def delete_current_user(
 )
 def generate_exercise(
     request: ExerciseGenerationRequest,
-    _: UserResponse = Depends(_get_current_user),
+    current_user: UserResponse = Depends(_get_current_user),
 ) -> GeneratedExercise:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
@@ -413,11 +415,14 @@ def generate_exercise(
         f"Difficulty: {request.difficulty}. Keep the exercise within this "
         "level: use only these concepts and basic Python constructs needed to "
         "solve the task; do not introduce concepts from other levels. Make it "
-        "a concrete, self-contained task for a learner. Return a JSON object "
-        "with exactly these fields: title, description, instructions, "
-        "starter_code, examples, solution, explanation. examples must be a "
-        "non-empty array of objects with input and output strings. Make the "
-        "solution correct and ensure the example output matches it. Do not "
+        "a concrete, self-contained console-program task. The starter_code "
+        "and solution must be runnable Python scripts that read input with "
+        "input() and write results with print(); do not generate function-only "
+        "solutions. Return a JSON object with exactly these fields: title, "
+        "description, instructions, starter_code, examples, solution, "
+        "explanation. examples must be a non-empty array of objects where "
+        "input is the exact stdin text and output is the exact expected stdout "
+        "text for the script. Make the solution pass every example. Do not "
         "include markdown fences in code."
     )
 
@@ -433,7 +438,8 @@ def generate_exercise(
                             "text": (
                                 "You create clear, beginner-friendly Python "
                                 "coding exercises scoped to the selected "
-                                "curriculum level. Respond only with valid JSON."
+                                "curriculum level. Create runnable console "
+                                "programs and output only valid JSON."
                             )
                         }
                     ]
@@ -517,12 +523,75 @@ def generate_exercise(
         )
         if not content:
             raise ValueError("The AI provider returned no exercise content.")
-        return GeneratedExercise.model_validate(json.loads(content))
+        generated_exercise = GeneratedExercise.model_validate(
+            json.loads(content)
+        )
     except (IndexError, KeyError, TypeError, ValueError) as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI provider returned an invalid exercise. Please try again.",
         ) from error
+
+    with Session(engine) as session:
+        exercise = Exercise(
+            user_id=current_user.id,
+            title=generated_exercise.title,
+            topic=request.title,
+            difficulty=request.difficulty,
+            question=json.dumps(
+                {
+                    "description": generated_exercise.description,
+                    "instructions": generated_exercise.instructions,
+                    "starter_code": generated_exercise.starter_code,
+                    "examples": [
+                        example.model_dump()
+                        for example in generated_exercise.examples
+                    ],
+                }
+            ),
+            correct_answer=generated_exercise.solution,
+            explanation=generated_exercise.explanation,
+        )
+        session.add(exercise)
+        session.commit()
+        session.refresh(exercise)
+        exercise_id = exercise.id
+
+    return generated_exercise.model_copy(update={"exercise_id": exercise_id})
+
+
+@app.post(
+    "/exercises/{exercise_id}/complete",
+    response_model=ExerciseCompletionResponse,
+)
+def complete_exercise(
+    exercise_id: int,
+    submission: ExerciseCompletionRequest,
+    current_user: UserResponse = Depends(_get_current_user),
+) -> ExerciseCompletionResponse:
+    with Session(engine) as session:
+        exercise = session.get(Exercise, exercise_id)
+        if exercise is None or exercise.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Exercise not found.",
+            )
+
+        exercise.user_answer = submission.user_answer
+        if not exercise.is_completed:
+            exercise.attempt_count += 1
+            exercise.status = "completed"
+            exercise.is_completed = True
+            exercise.completed_at = _now()
+        session.commit()
+        session.refresh(exercise)
+
+        return ExerciseCompletionResponse(
+            exercise_id=exercise.id,
+            status="completed",
+            is_completed=exercise.is_completed,
+            completed_at=exercise.completed_at or _now(),
+        )
 
 
 @app.get("/")

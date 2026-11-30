@@ -81,6 +81,7 @@ class ExerciseExample(BaseModel):
 
 
 class GeneratedExercise(BaseModel):
+    exercise_id: int | None = None
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(min_length=1)
     instructions: str = Field(min_length=1)
@@ -88,6 +89,17 @@ class GeneratedExercise(BaseModel):
     examples: list[ExerciseExample] = Field(min_length=1, max_length=3)
     solution: str = Field(min_length=1)
     explanation: str = Field(min_length=1)
+
+
+class ExerciseCompletionRequest(BaseModel):
+    user_answer: str = Field(min_length=1, max_length=50_000)
+
+
+class ExerciseCompletionResponse(BaseModel):
+    exercise_id: int
+    status: Literal["completed"]
+    is_completed: bool
+    completed_at: datetime
 
 
 class ExerciseUpdate(BaseModel):

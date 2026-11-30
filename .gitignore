@@ -208,6 +208,7 @@ tempCodeRunnerFile.py
 
 # Node.js dependencies
 node_modules/
+/frontend/public/pyodide/
 
 # Local SQLite database
 backend/*.db
