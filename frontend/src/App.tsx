@@ -1,5 +1,6 @@
 import BasicsPage from './features/basics/BasicsPage'
 import ConditionsPage from './features/conditions/ConditionsPage'
+import LoopsPage from './features/loops/LoopsPage'
 import FunctionsPage from './features/functions/FunctionsPage'
 import StringsPage from './features/strings/StringsPage'
 import ListsPage from './features/lists/ListsPage'
@@ -35,6 +36,7 @@ function App() {
 
           <Route path="/learn/basics" element={<BasicsPage />} />
           <Route path="/learn/conditions" element={<ConditionsPage />} />
+          <Route path="/learn/loops" element={<LoopsPage />} />
           <Route path="/learn/functions" element={<FunctionsPage />} />
           <Route path="/learn/strings" element={<StringsPage />} />
           <Route path="/learn/lists" element={<ListsPage />} />
