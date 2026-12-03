@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProgressBar from '../components/ProgressBar'
 import ProgressRing from '../components/ProgressRing'
 import { mockProgress as data } from '../data/mockProgress'
-import { countDone, levelPercent, levelStatus, masteryCaption, percent, summarize } from '../utils/progress'
+import { levelPercent, levelStatus, masteryCaption, summarize } from '../utils/progress'
 import { useAuth } from '../auth/useAuth'
 import { activity } from '../data/mockActivity'
 import { goalProgress, submissionText } from '../utils/activity'
+import { getExerciseProgress, type ExerciseProgress } from '../api/exercises'
+import { getErrorMessage } from '../api/client'
 
 type Filter = 'all' | 'progress' | 'done'
 
@@ -30,36 +32,66 @@ export default function Dashboard() {
   const { user } = useAuth()
   const firstName = user?.username?.trim().split(' ')[0] || data.userName
   const [filter, setFilter] = useState<Filter>('all')
-  const s = summarize(data)
+  const [exerciseProgress, setExerciseProgress] = useState<ExerciseProgress | null>(null)
+  const [progressError, setProgressError] = useState<string | null>(null)
+  const progressData = {
+    ...data,
+    exercisesPassed: exerciseProgress?.total_completed ?? 0,
+    levels: data.levels.map((level) => ({
+      ...level,
+      completedExercises: exerciseProgress?.topics[level.title] ?? 0,
+    })),
+  }
+  const s = summarize(progressData)
   const goal = goalProgress(activity.exercisesToday, activity.dailyGoal)
 
-  const visibleLevels = data.levels.filter((level) => {
+  const visibleLevels = progressData.levels.filter((level) => {
     const status = levelStatus(level)
     if (filter === 'done') return status === 'done'
     if (filter === 'progress') return status === 'progress'
     return true
   })
 
-  const maxWeekly = Math.max(...data.weekly.map((d) => d.count), 1)
+  const maxWeekly = Math.max(...progressData.weekly.map((d) => d.count), 1)
   const todayIndex = (new Date().getDay() + 6) % 7
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
   const stats = [
     { value: `${s.mastery}%`, label: 'Overall mastery' },
-    { value: `${s.conceptsMastered} of ${s.conceptsTotal}`, label: 'Concepts mastered' },
-    { value: `${data.exercisesPassed}`, label: 'Exercises passed' },
-    { value: plural(data.streakDays, 'day'), label: 'Current streak' },
+    { value: `${s.topicsCompleted} of ${s.topicsTotal}`, label: 'Topics completed' },
+    { value: `${s.exercisesCompleted}`, label: 'Exercises passed' },
+    { value: plural(progressData.streakDays, 'day'), label: 'Current streak' },
   ]
 
-  let subtitle = `All ${s.levelsTotal} levels complete. Great work!`
+  let subtitle = `All ${s.levelsTotal} topics complete. Great work!`
   if (s.nextLevel) {
     subtitle = s.started
-      ? `${s.levelsDone} of ${s.levelsTotal} levels complete. Next up: ${s.nextLevel.title}.`
+      ? `${s.levelsDone} of ${s.levelsTotal} topics complete. Next up: ${s.nextLevel.title}.`
       : `Welcome! Start with ${s.nextLevel.title} to begin your path.`
   }
 
+  useEffect(() => {
+    let active = true
+    void getExerciseProgress()
+      .then((result) => {
+        if (active) setExerciseProgress(result)
+      })
+      .catch((error: unknown) => {
+        if (active) setProgressError(getErrorMessage(error))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div className="flex flex-col gap-8">
+      {progressError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+          Could not load exercise progress: {progressError}
+        </p>
+      )}
       <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-4xl font-bold">Hi, {firstName}</h1>
@@ -89,7 +121,7 @@ export default function Dashboard() {
 
           <section className={card}>
             <h2 className="text-2xl font-semibold">Skill proficiency</h2>
-            <p className="mt-1 text-muted">Your performance across the Python curriculum</p>
+            <p className="mt-1 text-muted">Your solved exercises across the Python curriculum</p>
             <div className="mt-6 flex flex-col items-center gap-8 sm:flex-row">
               <ProgressRing value={s.mastery} caption={masteryCaption(s.mastery)} />
               <div className="flex w-full flex-1 flex-col gap-4">
@@ -153,7 +185,6 @@ export default function Dashboard() {
                               }`}
                             >
                               {c.name}
-                              {c.done && ' ✓'}
                             </li>
                           ))}
                         </ul>
@@ -166,7 +197,11 @@ export default function Dashboard() {
                         {actionLabel[status]}
                       </Link>
                     </div>
-                    <ProgressBar value={levelPercent(level)} label={`${level.title} progress`} />
+                    <div className="flex justify-between text-sm text-muted">
+                      <span>Exercises solved</span>
+                      <span>{level.completedExercises} / 15</span>
+                    </div>
+                    <ProgressBar value={levelPercent(level)} label={`${level.title} exercise progress`} />
                   </li>
                 )
               })}
@@ -177,39 +212,32 @@ export default function Dashboard() {
         <aside className="flex flex-col gap-6">
           <section className={`${card} flex flex-col gap-3`}>
             <h2 className="text-xl font-semibold">Recommended challenge</h2>
-            {s.nextLevel && s.nextConcept ? (
+            {s.nextLevel ? (
               <>
                 <div className="mt-2 text-sm font-semibold uppercase tracking-wide text-brand">
                   Level {s.nextLevel.number} · {s.nextLevel.difficulty}
                 </div>
-                <h3 className="text-2xl font-bold">{s.nextConcept.name}</h3>
+                <h3 className="text-2xl font-bold">{s.nextLevel.title}</h3>
                 <p className="text-muted">
-                  Practice {s.nextConcept.name} with a guided exercise and instant feedback.
+                  Solve up to 15 exercises in this topic to complete its level.
                 </p>
                 <ProgressBar
-                  value={percent(countDone(s.nextLevel), s.nextLevel.concepts.length)}
-                  label="Concepts mastered in this level"
+                  value={levelPercent(s.nextLevel)}
+                  label={`${s.nextLevel.title} exercise progress`}
                 />
                 <div className="flex justify-between text-sm text-muted">
                   <span>
-                    {countDone(s.nextLevel)} of {s.nextLevel.concepts.length} concepts mastered
+                    {s.nextLevel.completedExercises} of 15 exercises solved
                   </span>
                   <span>{ESTIMATED_MINUTES} min</span>
                 </div>
                 <Link
-  to={
-  s.nextLevel.number === 5
-    ? '/learn/strings'
-    : s.nextLevel.number === 6
-      ? '/learn/lists'
-      : s.nextLevel.number === 7
-        ? '/learn/tuples'
-        : '/practice'
-}
-  className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
->
-  {actionLabel[levelStatus(s.nextLevel)]}
-</Link>
+                  to={`/practice?level=${s.nextLevel.number}`}
+                  state={{ autoGenerate: true }}
+                  className="mt-2 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white hover:bg-brand-dark"
+                >
+                  {actionLabel[levelStatus(s.nextLevel)]}
+                </Link>
               </>
             ) : (
               <p className="text-muted">You completed every challenge. Review any level to keep practicing.</p>
@@ -223,7 +251,7 @@ export default function Dashboard() {
               <p className="mt-3 text-sm text-muted">No activity yet. Solve your first challenge to see your week here.</p>
             )}
             <div className="mt-6 flex h-36 items-end gap-2">
-              {data.weekly.map((d, i) => (
+              {progressData.weekly.map((d, i) => (
                 <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                   <div
                     title={`${d.day}: ${d.count}`}

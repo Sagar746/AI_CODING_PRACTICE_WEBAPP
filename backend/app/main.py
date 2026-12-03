@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from resend.exceptions import ResendError
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.database import Exercise, RevokedToken, User, create_database_tables, engine
@@ -27,6 +27,7 @@ from app.schemas import (
     ExerciseCompletionRequest,
     ExerciseCompletionResponse,
     ExerciseGenerationRequest,
+    ExerciseProgressResponse,
     GeneratedExercise,
     LoginResponse,
     LogoutResponse,
@@ -42,6 +43,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 logger = logging.getLogger(__name__)
 JWT_ALGORITHM = "HS256"
+EXERCISES_PER_TOPIC = 15
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -399,6 +401,22 @@ def generate_exercise(
     request: ExerciseGenerationRequest,
     current_user: UserResponse = Depends(_get_current_user),
 ) -> GeneratedExercise:
+    with Session(engine) as session:
+        completed_count = (
+            session.query(func.count(Exercise.id))
+            .filter(
+                Exercise.user_id == current_user.id,
+                Exercise.topic == request.title,
+                Exercise.is_completed.is_(True),
+            )
+            .scalar()
+        )
+    if completed_count >= EXERCISES_PER_TOPIC:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This topic is complete. You have solved all 15 exercises.",
+        )
+
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise HTTPException(
@@ -576,6 +594,22 @@ def complete_exercise(
                 detail="Exercise not found.",
             )
 
+        if not exercise.is_completed:
+            completed_count = (
+                session.query(func.count(Exercise.id))
+                .filter(
+                    Exercise.user_id == current_user.id,
+                    Exercise.topic == exercise.topic,
+                    Exercise.is_completed.is_(True),
+                )
+                .scalar()
+            )
+            if completed_count >= EXERCISES_PER_TOPIC:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This topic is complete. You have solved all 15 exercises.",
+                )
+
         exercise.user_answer = submission.user_answer
         if not exercise.is_completed:
             exercise.attempt_count += 1
@@ -591,6 +625,28 @@ def complete_exercise(
             is_completed=exercise.is_completed,
             completed_at=exercise.completed_at or _now(),
         )
+
+
+@app.get("/exercises/progress", response_model=ExerciseProgressResponse)
+def get_exercise_progress(
+    current_user: UserResponse = Depends(_get_current_user),
+) -> ExerciseProgressResponse:
+    with Session(engine) as session:
+        topic_counts = (
+            session.query(Exercise.topic, func.count(Exercise.id))
+            .filter(
+                Exercise.user_id == current_user.id,
+                Exercise.is_completed.is_(True),
+            )
+            .group_by(Exercise.topic)
+            .all()
+        )
+
+    topics = {topic: count for topic, count in topic_counts}
+    return ExerciseProgressResponse(
+        total_completed=sum(topics.values()),
+        topics=topics,
+    )
 
 
 @app.get("/")

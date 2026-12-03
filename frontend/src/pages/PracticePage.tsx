@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
-import { completeExercise, generateExercise, type GeneratedExercise } from '../api/exercises'
+import {
+  completeExercise,
+  EXERCISES_PER_TOPIC,
+  generateExercise,
+  getExerciseProgress,
+  type ExerciseProgress,
+  type GeneratedExercise,
+} from '../api/exercises'
 import { mockProgress as data } from '../data/mockProgress'
 import { runPythonExamples, type PythonTestResult } from '../utils/runPythonExamples'
 
@@ -32,6 +39,8 @@ export default function PracticePage() {
     levelNumber: number
     exercise: GeneratedExercise
   } | null>(null)
+  const [exerciseProgress, setExerciseProgress] = useState<ExerciseProgress | null>(null)
+  const [progressError, setProgressError] = useState<string | null>(null)
   const [generationError, setGenerationError] = useState<{
     levelNumber: number
     message: string
@@ -51,9 +60,30 @@ export default function PracticePage() {
     testResults.results.length === exercise.examples.length &&
     testResults.results.every((result) => result.passed)
   const isCompleted = exercise !== null && completedExerciseId === exercise.exercise_id
+  const completedInTopic = exerciseProgress?.topics[selectedLevel?.title ?? ''] ?? 0
+  const topicIsComplete = completedInTopic >= EXERCISES_PER_TOPIC
   const nextLevel = selectedLevel
-    ? data.levels.find((level) => level.number > selectedLevel.number) ?? null
+    ? data.levels.find(
+        (level) =>
+          level.number > selectedLevel.number &&
+          (exerciseProgress?.topics[level.title] ?? 0) < EXERCISES_PER_TOPIC,
+      ) ?? null
     : null
+
+  useEffect(() => {
+    let active = true
+    void getExerciseProgress()
+      .then((result) => {
+        if (active) setExerciseProgress(result)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setProgressError(getErrorMessage(requestError))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleGenerate = useCallback(async (level: (typeof data.levels)[number]) => {
     setGeneratingLevel(level.number)
@@ -87,6 +117,8 @@ export default function PracticePage() {
     if (
       !state?.autoGenerate ||
       !selectedLevel ||
+      exerciseProgress === null ||
+      (exerciseProgress.topics[selectedLevel.title] ?? 0) >= EXERCISES_PER_TOPIC ||
       autoGenerateStarted.current === selectedLevel.number
     ) {
       return
@@ -95,7 +127,15 @@ export default function PracticePage() {
     autoGenerateStarted.current = selectedLevel.number
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
     void handleGenerate(selectedLevel)
-  }, [handleGenerate, location.pathname, location.search, location.state, navigate, selectedLevel])
+  }, [
+    exerciseProgress,
+    handleGenerate,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+    selectedLevel,
+  ])
 
   const handleRunTests = useCallback(async () => {
     if (!exercise) return
@@ -127,6 +167,14 @@ export default function PracticePage() {
       setCompletedExerciseId(exercise.exercise_id)
     } catch (submitError) {
       setSubmissionError(getErrorMessage(submitError))
+      setSubmitting(false)
+      return
+    }
+
+    try {
+      setExerciseProgress(await getExerciseProgress())
+    } catch (progressRequestError) {
+      setProgressError(getErrorMessage(progressRequestError))
     } finally {
       setSubmitting(false)
     }
@@ -171,11 +219,20 @@ export default function PracticePage() {
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-sm text-muted">
+            {completedInTopic} of {EXERCISES_PER_TOPIC} exercises solved in this topic
+          </p>
         </div>
 
         <button
           type="button"
-          disabled={generatingLevel !== null || runningTests || submitting}
+          disabled={
+            generatingLevel !== null ||
+            runningTests ||
+            submitting ||
+            topicIsComplete ||
+            exerciseProgress === null
+          }
           onClick={() => void handleGenerate(selectedLevel)}
           className="self-start rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:opacity-60"
         >
@@ -183,8 +240,21 @@ export default function PracticePage() {
             ? 'Generating exercise…'
             : exercise
               ? 'Generate another exercise'
-              : 'Generate exercise'}
+              : topicIsComplete
+                ? 'Topic completed'
+                : 'Generate exercise'}
         </button>
+
+        {progressError && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+            Could not load topic progress: {progressError}
+          </p>
+        )}
+        {topicIsComplete && (
+          <p role="status" className="text-green-700">
+            You have solved all 15 exercises for this topic.
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
@@ -371,7 +441,16 @@ export default function PracticePage() {
           className="flex flex-col items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-6"
         >
           <h3 className="text-xl font-semibold text-green-800">Exercise completed!</h3>
-          {nextLevel ? (
+          {!topicIsComplete ? (
+            <button
+              type="button"
+              disabled={generatingLevel !== null || runningTests || submitting}
+              onClick={() => void handleGenerate(selectedLevel)}
+              className="rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:opacity-60"
+            >
+              Solve another {selectedLevel.title} exercise
+            </button>
+          ) : nextLevel ? (
             <Link
               to={`/practice?level=${nextLevel.number}`}
               state={{ autoGenerate: true }}

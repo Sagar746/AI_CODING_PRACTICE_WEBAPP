@@ -1,4 +1,5 @@
 import type { LevelItem, ProgressData } from '../data/mockProgress'
+import { EXERCISES_PER_TOPIC } from '../api/exercises'
 
 export type Status = 'done' | 'progress' | 'new'
 
@@ -11,13 +12,12 @@ export function countDone(level: LevelItem) {
 }
 
 export function levelStatus(level: LevelItem): Status {
-  const done = countDone(level)
-  if (done === level.concepts.length) return 'done'
-  return done > 0 ? 'progress' : 'new'
+  if (level.completedExercises >= EXERCISES_PER_TOPIC) return 'done'
+  return level.completedExercises > 0 ? 'progress' : 'new'
 }
 
 export function levelPercent(level: LevelItem) {
-  return percent(countDone(level), level.concepts.length)
+  return percent(level.completedExercises, EXERCISES_PER_TOPIC)
 }
 
 export function masteryCaption(mastery: number) {
@@ -30,33 +30,44 @@ export function masteryCaption(mastery: number) {
 
 // All dashboard numbers are calculated here from the raw progress data.
 export function summarize(data: ProgressData) {
-  const concepts = data.levels.flatMap((l) => l.concepts)
-  const conceptsTotal = concepts.length
-  const conceptsMastered = concepts.filter((c) => c.done).length
-  const mastery = percent(conceptsMastered, conceptsTotal)
-
+  const topicsTotal = data.levels.length
+  const topicsCompleted = data.levels.filter((l) => levelStatus(l) === 'done').length
+  const exerciseTarget = topicsTotal * EXERCISES_PER_TOPIC
+  const exercisesCompleted = data.levels.reduce(
+    (total, level) => total + Math.min(level.completedExercises, EXERCISES_PER_TOPIC),
+    0,
+  )
+  const mastery = percent(exercisesCompleted, exerciseTarget)
   const levelsTotal = data.levels.length
   const levelsDone = data.levels.filter((l) => levelStatus(l) === 'done').length
   const nextLevel = data.levels.find((l) => levelStatus(l) !== 'done') ?? null
   const nextConcept = nextLevel?.concepts.find((c) => !c.done) ?? null
 
   const areas = data.areas.map((area) => {
-    const inArea = data.levels
-      .filter((l) => l.number >= area.fromLevel && l.number <= area.toLevel)
-      .flatMap((l) => l.concepts)
-    return { name: area.name, percent: percent(inArea.filter((c) => c.done).length, inArea.length) }
+    const inArea = data.levels.filter(
+      (level) => level.number >= area.fromLevel && level.number <= area.toLevel,
+    )
+    const completed = inArea.reduce(
+      (total, level) => total + Math.min(level.completedExercises, EXERCISES_PER_TOPIC),
+      0,
+    )
+    return {
+      name: area.name,
+      percent: percent(completed, inArea.length * EXERCISES_PER_TOPIC),
+    }
   })
 
   return {
-    conceptsTotal,
-    conceptsMastered,
+    topicsTotal,
+    topicsCompleted,
+    exercisesCompleted,
     mastery,
     levelsTotal,
     levelsDone,
     nextLevel,
     nextConcept,
     areas,
-    started: conceptsMastered > 0 || data.exercisesPassed > 0,
+    started: exercisesCompleted > 0,
     weeklyTotal: data.weekly.reduce((sum, d) => sum + d.count, 0),
   }
 }

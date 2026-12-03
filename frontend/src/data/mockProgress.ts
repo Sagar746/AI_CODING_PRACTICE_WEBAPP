@@ -6,6 +6,7 @@ export type LevelItem = {
   title: string
   difficulty: Difficulty
   concepts: Concept[]
+  completedExercises: number
 }
 export type AreaRange = { name: string; fromLevel: number; toLevel: number }
 export type ProgressData = {
@@ -50,6 +51,7 @@ export const mockProgress: ProgressData = {
     number: i + 1,
     title,
     difficulty,
+    completedExercises: 0,
     concepts: names.map((name) => ({ name, done: completedConcepts.has(name) })),
   })),
 }
