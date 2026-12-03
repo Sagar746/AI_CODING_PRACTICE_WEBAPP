@@ -319,3 +319,100 @@ def test_complete_exercise_is_not_visible_to_another_user(
     )
 
     assert response.status_code == 404
+
+
+def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
+    client: TestClient,
+) -> None:
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        other_user = User(
+            username="other",
+            email="other@example.com",
+            is_verified=True,
+        )
+        session.add(other_user)
+        session.flush()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title="First",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                ),
+                Exercise(
+                    user_id=user.id,
+                    title="Unfinished",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                ),
+                Exercise(
+                    user_id=user.id,
+                    title="Another topic",
+                    topic="Strings",
+                    difficulty="medium",
+                    question="Question",
+                    is_completed=True,
+                ),
+                Exercise(
+                    user_id=other_user.id,
+                    title="Private",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get("/exercises/progress")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total_completed": 2,
+        "topics": {"Basics": 1, "Strings": 1},
+    }
+
+
+def test_topic_cannot_be_completed_beyond_15_exercises(
+    client: TestClient,
+) -> None:
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        completed_exercises = [
+            Exercise(
+                user_id=user.id,
+                title=f"Completed {index}",
+                topic="Basics",
+                difficulty="easy",
+                question="Question",
+                status="completed",
+                is_completed=True,
+            )
+            for index in range(main.EXERCISES_PER_TOPIC)
+        ]
+        extra_exercise = Exercise(
+            user_id=user.id,
+            title="One too many",
+            topic="Basics",
+            difficulty="easy",
+            question="Question",
+        )
+        session.add_all([*completed_exercises, extra_exercise])
+        session.commit()
+        extra_exercise_id = extra_exercise.id
+
+    response = client.post(
+        f"/exercises/{extra_exercise_id}/complete",
+        json={"user_answer": "print('done')"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "This topic is complete. You have solved all 15 exercises."
+    )

@@ -20,6 +20,13 @@ export type ExerciseCompletion = {
   completed_at: string
 }
 
+export type ExerciseProgress = {
+  total_completed: number
+  topics: Record<string, number>
+}
+
+export const EXERCISES_PER_TOPIC = 15
+
 export async function generateExercise(input: {
   title: string
   topic: string
@@ -35,5 +42,10 @@ export async function completeExercise(exerciseId: number, userAnswer: string) {
     `/exercises/${exerciseId}/complete`,
     { user_answer: userAnswer },
   )
+  return data
+}
+
+export async function getExerciseProgress() {
+  const { data } = await api.get<ExerciseProgress>('/exercises/progress')
   return data
 }

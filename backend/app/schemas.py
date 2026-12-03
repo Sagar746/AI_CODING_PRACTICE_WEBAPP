@@ -102,6 +102,11 @@ class ExerciseCompletionResponse(BaseModel):
     completed_at: datetime
 
 
+class ExerciseProgressResponse(BaseModel):
+    total_completed: int
+    topics: dict[str, int]
+
+
 class ExerciseUpdate(BaseModel):
     title: str | None = None
     topic: str | None = None
