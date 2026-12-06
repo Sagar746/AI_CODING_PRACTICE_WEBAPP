@@ -16,7 +16,6 @@ import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
 
 import { Route, Routes } from 'react-router-dom'
-import DatabaseStatus from './components/DatabaseStatus'
 import Footer from './components/Footer'
 import LearnerLayout from './layouts/LearnerLayout'
 
@@ -51,7 +50,6 @@ function App() {
       </Routes>
 
       <Footer />
-      <DatabaseStatus />
     </>
   )
 }
