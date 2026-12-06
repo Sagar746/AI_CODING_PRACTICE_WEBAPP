@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterator
+from datetime import datetime
 
 import httpx
 import pytest
@@ -376,7 +377,101 @@ def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
     assert response.json() == {
         "total_completed": 2,
         "topics": {"Basics": 1, "Strings": 1},
+        "weekly": [
+            {"day": "Mon", "count": 0},
+            {"day": "Tue", "count": 0},
+            {"day": "Wed", "count": 0},
+            {"day": "Thu", "count": 0},
+            {"day": "Fri", "count": 0},
+            {"day": "Sat", "count": 0},
+            {"day": "Sun", "count": 0},
+        ],
     }
+
+
+def test_exercise_progress_counts_completions_in_current_week_by_day(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        main,
+        "_now",
+        lambda: datetime(2025, 3, 12, 12),
+    )
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        other_user = User(
+            username="other",
+            email="other@example.com",
+            is_verified=True,
+        )
+        session.add(other_user)
+        session.flush()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title=f"Monday {index}",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 10, 9 + index),
+                )
+                for index in range(2)
+            ]
+            + [
+                Exercise(
+                    user_id=user.id,
+                    title="Sunday",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 16, 9),
+                ),
+                Exercise(
+                    user_id=user.id,
+                    title="Previous week",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 9, 9),
+                ),
+                Exercise(
+                    user_id=user.id,
+                    title="Incomplete",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    completed_at=datetime(2025, 3, 11, 9),
+                ),
+                Exercise(
+                    user_id=other_user.id,
+                    title="Other user",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 11, 9),
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get("/exercises/progress")
+
+    assert response.status_code == 200
+    assert response.json()["weekly"] == [
+        {"day": "Mon", "count": 2},
+        {"day": "Tue", "count": 0},
+        {"day": "Wed", "count": 0},
+        {"day": "Thu", "count": 0},
+        {"day": "Fri", "count": 0},
+        {"day": "Sat", "count": 0},
+        {"day": "Sun", "count": 1},
+    ]
 
 
 def test_topic_cannot_be_completed_beyond_15_exercises(
