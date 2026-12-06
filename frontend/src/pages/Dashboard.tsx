@@ -37,6 +37,7 @@ export default function Dashboard() {
   const progressData = {
     ...data,
     exercisesPassed: exerciseProgress?.total_completed ?? 0,
+    weekly: exerciseProgress?.weekly ?? data.weekly,
     levels: data.levels.map((level) => ({
       ...level,
       completedExercises: exerciseProgress?.topics[level.title] ?? 0,
@@ -53,7 +54,7 @@ export default function Dashboard() {
   })
 
   const maxWeekly = Math.max(...progressData.weekly.map((d) => d.count), 1)
-  const todayIndex = (new Date().getDay() + 6) % 7
+  const [todayIndex] = useState(() => (new Date().getUTCDay() + 6) % 7)
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
   const stats = [

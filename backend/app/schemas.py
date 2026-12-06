@@ -102,9 +102,15 @@ class ExerciseCompletionResponse(BaseModel):
     completed_at: datetime
 
 
+class ExerciseActivityDay(BaseModel):
+    day: str
+    count: int
+
+
 class ExerciseProgressResponse(BaseModel):
     total_completed: int
     topics: dict[str, int]
+    weekly: list[ExerciseActivityDay]
 
 
 class ExerciseUpdate(BaseModel):

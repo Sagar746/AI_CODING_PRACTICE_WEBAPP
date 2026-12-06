@@ -23,6 +23,7 @@ export type ExerciseCompletion = {
 export type ExerciseProgress = {
   total_completed: number
   topics: Record<string, number>
+  weekly: { day: string; count: number }[]
 }
 
 export const EXERCISES_PER_TOPIC = 15

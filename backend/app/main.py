@@ -631,6 +631,11 @@ def complete_exercise(
 def get_exercise_progress(
     current_user: UserResponse = Depends(_get_current_user),
 ) -> ExerciseProgressResponse:
+    now = _now()
+    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start -= timedelta(days=week_start.weekday())
+    week_end = week_start + timedelta(days=7)
+
     with Session(engine) as session:
         topic_counts = (
             session.query(Exercise.topic, func.count(Exercise.id))
@@ -641,11 +646,36 @@ def get_exercise_progress(
             .group_by(Exercise.topic)
             .all()
         )
+        weekday_counts = (
+            session.query(
+                func.strftime("%w", Exercise.completed_at),
+                func.count(Exercise.id),
+            )
+            .filter(
+                Exercise.user_id == current_user.id,
+                Exercise.is_completed.is_(True),
+                Exercise.completed_at >= week_start,
+                Exercise.completed_at < week_end,
+            )
+            .group_by(func.strftime("%w", Exercise.completed_at))
+            .all()
+        )
 
     topics = {topic: count for topic, count in topic_counts}
+    weekly_counts = [0] * 7
+    for weekday, count in weekday_counts:
+        weekly_counts[(int(weekday) + 6) % 7] = count
+
     return ExerciseProgressResponse(
         total_completed=sum(topics.values()),
         topics=topics,
+        weekly=[
+            {"day": day, "count": count}
+            for day, count in zip(
+                ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                weekly_counts,
+            )
+        ],
     )
 
 
