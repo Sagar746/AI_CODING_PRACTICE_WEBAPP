@@ -184,8 +184,8 @@ AI_CODING_PRACTICE_WEBAPP/
 | `GET` | `/` | Confirms that the API is running |
 | `GET` | `/health` | Returns the service health status |
 | `POST` | `/auth/register` | Creates an account and sends an email activation link |
-| `GET` | `/auth/verify-email` | Activates an account using the emailed token |
-| `POST` | `/auth/resend-verification` | Sends a new activation link |
+| `POST` | `/auth/resend-verification` | Sends a new 6-digit verification code |
+| `POST` | `/auth/verify-code` | Verifies the 6-digit code sent by email |
 | `POST` | `/auth/login` | Returns a JWT after email activation |
 | `GET` | `/auth/me` | Returns the authenticated user (`Authorization: Bearer <token>`) |
 | `POST` | `/exercises/generate` | Generates a Python exercise for an authenticated learner's selected level |

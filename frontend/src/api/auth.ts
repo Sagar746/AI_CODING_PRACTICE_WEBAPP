@@ -7,7 +7,8 @@ export type User = {
   is_verified: boolean
 }
 
-export type RegisterResponse = { message: string; verification_url: string | null }
+export type RegisterResponse = { message: string; verification_code: string | null }
+export type ResendResponse = { message: string; verification_code: string | null }
 type LoginResponse = { access_token: string; token_type: string; user: User }
 type MessageResponse = { message: string }
 
@@ -26,13 +27,13 @@ export async function loginUser(email: string, password: string) {
   return data
 }
 
-export async function verifyEmail(token: string) {
-  const { data } = await api.get<MessageResponse>('/auth/verify-email', { params: { token } })
+export async function verifyCode(email: string, code: string) {
+  const { data } = await api.post<MessageResponse>('/auth/verify-code', { email, code })
   return data
 }
 
 export async function resendVerification(email: string) {
-  const { data } = await api.post<MessageResponse>('/auth/resend-verification', { email })
+  const { data } = await api.post<ResendResponse>('/auth/resend-verification', { email })
   return data
 }
 

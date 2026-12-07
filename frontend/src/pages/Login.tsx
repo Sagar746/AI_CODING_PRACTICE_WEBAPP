@@ -1,7 +1,6 @@
 import { isAxiosError } from 'axios'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { resendVerification } from '../api/auth'
 import { getErrorMessage } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import AuthLayout from '../components/AuthLayout'
@@ -22,7 +21,6 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
-  const [notice, setNotice] = useState('')
   const [needsVerification, setNeedsVerification] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -45,7 +43,6 @@ export default function Login() {
     const found = validate()
     setErrors(found)
     setFormError('')
-    setNotice('')
     setNeedsVerification(false)
     if (Object.keys(found).length > 0) return
 
@@ -57,15 +54,6 @@ export default function Login() {
       setNeedsVerification(isAxiosError(error) && error.response?.status === 403)
     } finally {
       setSubmitting(false)
-    }
-  }
-
-  async function handleResend() {
-    try {
-      const result = await resendVerification(form.email.trim())
-      setNotice(result.message)
-    } catch (error) {
-      setFormError(getErrorMessage(error))
     }
   }
 
@@ -99,14 +87,12 @@ export default function Login() {
           </p>
         )}
         {needsVerification && (
-          <button type="button" onClick={handleResend} className={`self-start ${linkButton}`}>
-            Resend verification email
-          </button>
-        )}
-        {notice && (
-          <p role="status" className="rounded-lg bg-chip p-3 text-brand-dark">
-            {notice}
-          </p>
+          <Link
+            to={`/verify-email?email=${encodeURIComponent(form.email.trim().toLowerCase())}`}
+            className={`self-start ${linkButton}`}
+          >
+            Enter verification code
+          </Link>
         )}
         <button type="submit" disabled={submitting} className={`${submitButton} disabled:opacity-60`}>
           {submitting ? 'Logging in...' : 'Log in'}

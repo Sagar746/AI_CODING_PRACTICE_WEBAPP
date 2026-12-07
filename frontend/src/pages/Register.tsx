@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { registerUser, type RegisterResponse } from '../api/auth'
+import { Link, useNavigate } from 'react-router-dom'
+import { registerUser } from '../api/auth'
 import { getErrorMessage } from '../api/client'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
@@ -12,20 +12,12 @@ const submitButton =
 const linkButton =
   'rounded-lg border border-line bg-white px-3 py-2 font-medium text-ink hover:bg-gray-50'
 
-function tokenFrom(url: string) {
-  try {
-    return new URL(url).searchParams.get('token')
-  } catch {
-    return null
-  }
-}
-
 export default function Register() {
+  const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [result, setResult] = useState<RegisterResponse | null>(null)
 
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     setForm({ ...form, [e.target.name]: e.target.value })
@@ -55,42 +47,19 @@ export default function Register() {
         password: form.password,
         confirm_password: form.confirm,
       })
-      setResult(data)
+      // Next step: the user types the 6-digit code from the email.
+      navigate('/verify-email', {
+        state: {
+          email: form.email.trim().toLowerCase(),
+          devCode: data.verification_code,
+          justSent: true,
+        },
+      })
     } catch (error) {
       setFormError(getErrorMessage(error))
     } finally {
       setSubmitting(false)
     }
-  }
-
-  if (result) {
-    const token = result.verification_url ? tokenFrom(result.verification_url) : null
-    return (
-      <AuthLayout title="Check your email" subtitle={result.message}>
-        <div className="flex flex-col gap-4">
-          {token && (
-            <div className="rounded-lg bg-chip p-4 text-brand-dark">
-              <p className="font-medium">Development mode</p>
-              <p className="mt-1 text-sm">
-                Email sending is not set up, so use this button to verify your account.
-              </p>
-              <Link
-                to={`/verify-email?token=${encodeURIComponent(token)}`}
-                className={`mt-3 block ${submitButton}`}
-              >
-                Verify my account
-              </Link>
-            </div>
-          )}
-          <p className="flex flex-wrap items-center gap-2 text-muted">
-            Already verified?
-            <Link to="/login" className={linkButton}>
-              Log in
-            </Link>
-          </p>
-        </div>
-      </AuthLayout>
-    )
   }
 
   return (
