@@ -1,12 +1,15 @@
 
 import hashlib
+import hmac
 import json
 import logging
 import os
 import re
 import secrets
+import smtplib
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from html import escape
 from pathlib import Path
 
@@ -36,7 +39,9 @@ from app.schemas import (
     UserLogin,
     UserResponse,
     VerificationRequest,
+    ResendResponse,
     VerificationResponse,
+    VerifyCodeRequest,
 )
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -78,18 +83,42 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _create_verification_token(user: User) -> str:
-    token = secrets.token_urlsafe(32)
-    user.verification_token_hash = _token_hash(token)
-    user.verification_expires_at = _now() + timedelta(
-        minutes=int(os.getenv("VERIFICATION_TOKEN_MINUTES", "30"))
-    )
-    return token
+def _code_minutes() -> int:
+    return int(os.getenv("VERIFICATION_CODE_MINUTES", "10"))
 
 
-def _verification_url(token: str) -> str:
-    backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
-    return f"{backend_url}/auth/verify-email?token={token}"
+def _resend_cooldown_seconds() -> int:
+    return int(os.getenv("VERIFICATION_RESEND_SECONDS", "60"))
+
+
+MAX_CODE_ATTEMPTS = 5
+
+
+def _hash_verification_code(email: str, code: str) -> str:
+    # The email and the server secret are mixed in, so a leaked hash cannot be
+    # guessed offline by trying all 1,000,000 possible codes.
+    return hmac.new(
+        _jwt_secret().encode("utf-8"),
+        f"{email}:{code}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _create_verification_code(user: User) -> str:
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    user.verification_token_hash = _hash_verification_code(user.email or "", code)
+    user.verification_expires_at = _now() + timedelta(minutes=_code_minutes())
+    user.verification_attempts = 0
+    user.verification_sent_at = _now()
+    return code
+
+
+def _cooldown_remaining(user: User) -> int:
+    if user.verification_sent_at is None:
+        return 0
+    elapsed = (_now() - user.verification_sent_at).total_seconds()
+    remaining = _resend_cooldown_seconds() - elapsed
+    return int(remaining) + 1 if remaining > 0 else 0
 
 
 def _jwt_secret() -> str:
@@ -160,38 +189,94 @@ def _get_current_user(
         return UserResponse.model_validate(user)
 
 
-def _send_verification_email(email: str, url: str) -> bool:
+def _email_content(code: str) -> tuple[str, str, str]:
+    minutes = _code_minutes()
+    subject = "Your AI Coding Practice verification code"
+    safe_code = escape(code, quote=True)
+    html = (
+        "<p>Welcome to AI Coding Practice.</p>"
+        "<p>Your verification code is:</p>"
+        '<p style="font-size:28px;font-weight:bold;letter-spacing:6px;">'
+        f"{safe_code}</p>"
+        f"<p>This code expires in {minutes} minutes. "
+        "If you did not create an account, you can ignore this email.</p>"
+    )
+    text = (
+        "Welcome to AI Coding Practice.\n\n"
+        f"Your verification code is: {code}\n\n"
+        f"This code expires in {minutes} minutes. "
+        "If you did not create an account, you can ignore this email."
+    )
+    return subject, html, text
+
+
+def _send_with_smtp(email: str, code: str) -> bool:
+    host = os.getenv("SMTP_HOST")
+    username = os.getenv("SMTP_USERNAME")
+    password = os.getenv("SMTP_PASSWORD")
+    if not host or not username or not password:
+        return False
+
+    subject, html, text = _email_content(code)
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = os.getenv("SMTP_FROM") or username
+    message["To"] = email
+    message.set_content(text)
+    message.add_alternative(html, subtype="html")
+
+    with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587")), timeout=15) as server:
+        server.starttls()
+        server.login(username, password)
+        server.send_message(message)
+    return True
+
+
+def _send_with_resend(email: str, code: str) -> bool:
     api_key = os.getenv("RESEND_API_KEY")
     from_email = os.getenv("RESEND_FROM_EMAIL")
     if not api_key or not from_email:
         return False
 
+    subject, html, text = _email_content(code)
     resend.api_key = api_key
-    safe_url = escape(url, quote=True)
     params: resend.Emails.SendParams = {
         "from": from_email,
         "to": [email],
-        "subject": "Verify your AI Coding Practice account",
-        "html": (
-            "<p>Welcome to AI Coding Practice.</p>"
-            "<p>Verify your email address using this link:</p>"
-            f'<p><a href="{safe_url}">Verify your email</a></p>'
-            "<p>This link expires soon.</p>"
-        ),
-        "text": (
-            "Welcome to AI Coding Practice. Verify your email address using "
-            f"this link:\n\n{url}\n\nThis link expires soon."
-        ),
+        "subject": subject,
+        "html": html,
+        "text": text,
     }
     resend.Emails.send(params)
     return True
 
 
-def _deliver_verification(email: str, url: str) -> str | None:
+def _send_verification_email(email: str, code: str) -> bool:
+    # SMTP (for example Gmail) can email any address, so it is used when it is
+    # configured. Otherwise the Resend settings are used.
+    if _send_with_smtp(email, code):
+        return True
+    return _send_with_resend(email, code)
+
+
+def _deliver_or_reset_cooldown(email: str, code: str) -> str | None:
     try:
-        sent = _send_verification_email(email, url)
+        return _deliver_verification_code(email, code)
+    except HTTPException:
+        # Sending failed, so the user should not have to wait before retrying.
+        with Session(engine) as session:
+            user = session.query(User).filter(User.email == email).first()
+            if user is not None:
+                user.verification_sent_at = None
+                session.commit()
+        raise
+
+
+def _deliver_verification_code(email: str, code: str) -> str | None:
+    try:
+        sent = _send_verification_email(email, code)
     except (OSError, ResendError) as error:
-        logger.exception("Unable to send verification email through Resend.")
+        logger.exception("Unable to send the verification email through Resend.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Unable to send the verification email.",
@@ -204,8 +289,9 @@ def _deliver_verification(email: str, url: str) -> str | None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Email delivery is not configured.",
         )
-    print(f"Development verification URL for {email}: {url}")
-    return url
+    # Development only: email is not set up, so show the code instead.
+    print(f"Development verification code for {email}: {code}")
+    return code
 
 
 @app.post(
@@ -229,6 +315,13 @@ def register_user(user_data: UserCreate):
         if user is None:
             user = User(email=email)
             session.add(user)
+        else:
+            wait = _cooldown_remaining(user)
+            if wait > 0:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Please wait {wait} seconds before requesting a new code.",
+                )
 
         user.username = username
         user.password = bcrypt.hashpw(
@@ -236,63 +329,79 @@ def register_user(user_data: UserCreate):
         ).decode("utf-8")
         user.confirm_password = None
         user.is_verified = False
-        token = _create_verification_token(user)
+        code = _create_verification_code(user)
         session.commit()
 
-    url = _verification_url(token)
     return RegisterResponse(
-        message="Check your email to verify your account.",
-        verification_url=_deliver_verification(email, url),
+        message="We sent a 6-digit verification code to your email.",
+        verification_code=_deliver_or_reset_cooldown(email, code),
     )
 
 
-@app.get("/auth/verify-email", response_model=VerificationResponse)
-def verify_email(token: str):
-    if not token:
-        raise HTTPException(status_code=400, detail="Verification token is required.")
+@app.post("/auth/verify-code", response_model=VerificationResponse)
+def verify_code(request: VerifyCodeRequest):
+    email = request.email.strip().lower()
+    code = request.code.strip()
+    if not re.fullmatch(r"\d{6}", code):
+        raise HTTPException(status_code=400, detail="Enter the 6-digit code.")
 
     with Session(engine) as session:
-        user = (
-            session.query(User)
-            .filter(User.verification_token_hash == _token_hash(token))
-            .first()
-        )
-        if user is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid or already used verification token.",
-            )
+        user = session.query(User).filter(User.email == email).first()
+        if user is None or user.is_verified or user.verification_token_hash is None:
+            raise HTTPException(status_code=400, detail="Invalid or expired code.")
         if (
             user.verification_expires_at is None
             or user.verification_expires_at < _now()
         ):
             raise HTTPException(
-                status_code=400, detail="Verification token has expired."
+                status_code=400,
+                detail="This code has expired. Request a new one.",
+            )
+        if (user.verification_attempts or 0) >= MAX_CODE_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many wrong attempts. Request a new code.",
+            )
+        if not hmac.compare_digest(
+            user.verification_token_hash,
+            _hash_verification_code(email, code),
+        ):
+            user.verification_attempts = (user.verification_attempts or 0) + 1
+            session.commit()
+            raise HTTPException(
+                status_code=400,
+                detail="Incorrect code. Please try again.",
             )
 
         user.is_verified = True
         user.verification_token_hash = None
         user.verification_expires_at = None
+        user.verification_attempts = 0
         session.commit()
 
     return VerificationResponse(message="Email verified successfully.")
 
 
-@app.post("/auth/resend-verification", response_model=VerificationResponse)
+@app.post("/auth/resend-verification", response_model=ResendResponse)
 def resend_verification(request: VerificationRequest):
     email = request.email.strip().lower()
+    message = "If an unverified account exists, a new code was sent."
     with Session(engine) as session:
         user = session.query(User).filter(User.email == email).first()
         if user is None or user.is_verified:
-            return VerificationResponse(
-                message="If an unverified account exists, a verification email was sent."
+            return ResendResponse(message=message)
+        wait = _cooldown_remaining(user)
+        if wait > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait} seconds before requesting a new code.",
             )
-        token = _create_verification_token(user)
+        code = _create_verification_code(user)
         session.commit()
 
-    _deliver_verification(email, _verification_url(token))
-    return VerificationResponse(
-        message="If an unverified account exists, a verification email was sent."
+    return ResendResponse(
+        message=message,
+        verification_code=_deliver_or_reset_cooldown(email, code),
     )
 
 

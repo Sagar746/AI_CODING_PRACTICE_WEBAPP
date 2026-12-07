@@ -23,7 +23,7 @@ class VerificationRequest(BaseModel):
 
 class RegisterResponse(BaseModel):
     message: str
-    verification_url: str | None = None
+    verification_code: str | None = None
 
 
 class VerificationResponse(BaseModel):
@@ -145,3 +145,13 @@ class ExerciseResponse(BaseModel):
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class VerifyCodeRequest(BaseModel):
+    email: str
+    code: str
+
+
+class ResendResponse(BaseModel):
+    message: str
+    verification_code: str | None = None
