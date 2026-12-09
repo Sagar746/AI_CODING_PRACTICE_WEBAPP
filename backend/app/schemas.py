@@ -111,6 +111,16 @@ class ExerciseProgressResponse(BaseModel):
     total_completed: int
     topics: dict[str, int]
     weekly: list[ExerciseActivityDay]
+    completed_today: int
+    daily_goal: int
+
+
+class DailyGoalUpdate(BaseModel):
+    daily_goal: int = Field(ge=1, le=50)
+
+
+class DailyGoalResponse(BaseModel):
+    daily_goal: int
 
 
 class ExerciseUpdate(BaseModel):

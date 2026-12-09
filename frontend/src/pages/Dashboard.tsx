@@ -7,7 +7,11 @@ import { levelPercent, levelStatus, masteryCaption, summarize } from '../utils/p
 import { useAuth } from '../auth/useAuth'
 import { activity } from '../data/mockActivity'
 import { goalProgress, submissionText } from '../utils/activity'
-import { getExerciseProgress, type ExerciseProgress } from '../api/exercises'
+import {
+  getExerciseProgress,
+  updateDailyGoal,
+  type ExerciseProgress,
+} from '../api/exercises'
 import { getErrorMessage } from '../api/client'
 
 type Filter = 'all' | 'progress' | 'done'
@@ -34,6 +38,9 @@ export default function Dashboard() {
   const [filter, setFilter] = useState<Filter>('all')
   const [exerciseProgress, setExerciseProgress] = useState<ExerciseProgress | null>(null)
   const [progressError, setProgressError] = useState<string | null>(null)
+  const [dailyGoalDraft, setDailyGoalDraft] = useState(String(activity.dailyGoal))
+  const [savingDailyGoal, setSavingDailyGoal] = useState(false)
+  const [dailyGoalError, setDailyGoalError] = useState<string | null>(null)
   const progressData = {
     ...data,
     exercisesPassed: exerciseProgress?.total_completed ?? 0,
@@ -44,7 +51,10 @@ export default function Dashboard() {
     })),
   }
   const s = summarize(progressData)
-  const goal = goalProgress(activity.exercisesToday, activity.dailyGoal)
+  const goal = goalProgress(
+    exerciseProgress?.completed_today ?? activity.exercisesToday,
+    exerciseProgress?.daily_goal ?? activity.dailyGoal,
+  )
 
   const visibleLevels = progressData.levels.filter((level) => {
     const status = levelStatus(level)
@@ -75,7 +85,10 @@ export default function Dashboard() {
     let active = true
     void getExerciseProgress()
       .then((result) => {
-        if (active) setExerciseProgress(result)
+        if (active) {
+          setExerciseProgress(result)
+          setDailyGoalDraft(String(result.daily_goal))
+        }
       })
       .catch((error: unknown) => {
         if (active) setProgressError(getErrorMessage(error))
@@ -85,6 +98,27 @@ export default function Dashboard() {
       active = false
     }
   }, [])
+
+  async function handleDailyGoalSave() {
+    const dailyGoal = Number(dailyGoalDraft)
+    if (!Number.isInteger(dailyGoal) || dailyGoal < 1 || dailyGoal > 50) {
+      setDailyGoalError('Choose a daily goal between 1 and 50.')
+      return
+    }
+
+    setSavingDailyGoal(true)
+    setDailyGoalError(null)
+    try {
+      const result = await updateDailyGoal(dailyGoal)
+      setExerciseProgress((current) =>
+        current ? { ...current, daily_goal: result.daily_goal } : current,
+      )
+    } catch (error: unknown) {
+      setDailyGoalError(getErrorMessage(error))
+    } finally {
+      setSavingDailyGoal(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -270,6 +304,33 @@ export default function Dashboard() {
               <ProgressRing value={goal.percent} display={`${goal.counted}/${goal.target}`} size={130} />
               <p className="text-center text-muted">{goal.message}</p>
             </div>
+            <label className="mt-5 block text-sm font-medium text-ink" htmlFor="daily-goal">
+              Exercises per day
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="daily-goal"
+                type="number"
+                min={1}
+                max={50}
+                value={dailyGoalDraft}
+                onChange={(event) => setDailyGoalDraft(event.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2"
+              />
+              <button
+                type="button"
+                onClick={handleDailyGoalSave}
+                disabled={savingDailyGoal || exerciseProgress === null}
+                className="rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+              >
+                {savingDailyGoal ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+            {dailyGoalError && (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                {dailyGoalError}
+              </p>
+            )}
           </section>
 
           <section className={card}>

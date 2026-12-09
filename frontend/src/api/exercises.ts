@@ -24,6 +24,8 @@ export type ExerciseProgress = {
   total_completed: number
   topics: Record<string, number>
   weekly: { day: string; count: number }[]
+  completed_today: number
+  daily_goal: number
 }
 
 export const EXERCISES_PER_TOPIC = 15
@@ -48,5 +50,12 @@ export async function completeExercise(exerciseId: number, userAnswer: string) {
 
 export async function getExerciseProgress() {
   const { data } = await api.get<ExerciseProgress>('/exercises/progress')
+  return data
+}
+
+export async function updateDailyGoal(dailyGoal: number) {
+  const { data } = await api.put<{ daily_goal: number }>('/auth/daily-goal', {
+    daily_goal: dailyGoal,
+  })
   return data
 }

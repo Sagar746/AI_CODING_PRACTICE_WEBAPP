@@ -29,6 +29,8 @@ from app.database import Exercise, RevokedToken, User, create_database_tables, e
 from app.schemas import (
     ExerciseCompletionRequest,
     ExerciseCompletionResponse,
+    DailyGoalResponse,
+    DailyGoalUpdate,
     ExerciseGenerationRequest,
     ExerciseProgressResponse,
     GeneratedExercise,
@@ -751,11 +753,19 @@ def get_exercise_progress(
     current_user: UserResponse = Depends(_get_current_user),
 ) -> ExerciseProgressResponse:
     now = _now()
-    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    tomorrow_start = today_start + timedelta(days=1)
+    week_start = today_start
     week_start -= timedelta(days=week_start.weekday())
     week_end = week_start + timedelta(days=7)
 
     with Session(engine) as session:
+        user = session.get(User, current_user.id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+            )
         topic_counts = (
             session.query(Exercise.topic, func.count(Exercise.id))
             .filter(
@@ -765,6 +775,17 @@ def get_exercise_progress(
             .group_by(Exercise.topic)
             .all()
         )
+        completed_today = (
+            session.query(func.count(Exercise.id))
+            .filter(
+                Exercise.user_id == current_user.id,
+                Exercise.is_completed.is_(True),
+                Exercise.completed_at >= today_start,
+                Exercise.completed_at < tomorrow_start,
+            )
+            .scalar()
+        ) or 0
+        daily_goal = user.daily_goal
         weekday_counts = (
             session.query(
                 func.strftime("%w", Exercise.completed_at),
@@ -788,6 +809,8 @@ def get_exercise_progress(
     return ExerciseProgressResponse(
         total_completed=sum(topics.values()),
         topics=topics,
+        completed_today=completed_today,
+        daily_goal=daily_goal,
         weekly=[
             {"day": day, "count": count}
             for day, count in zip(
@@ -796,6 +819,24 @@ def get_exercise_progress(
             )
         ],
     )
+
+
+@app.put("/auth/daily-goal", response_model=DailyGoalResponse)
+def update_daily_goal(
+    request: DailyGoalUpdate,
+    current_user: UserResponse = Depends(_get_current_user),
+) -> DailyGoalResponse:
+    with Session(engine) as session:
+        user = session.get(User, current_user.id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token.",
+            )
+        user.daily_goal = request.daily_goal
+        session.commit()
+
+    return DailyGoalResponse(daily_goal=request.daily_goal)
 
 
 @app.get("/")

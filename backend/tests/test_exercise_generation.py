@@ -377,6 +377,8 @@ def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
     assert response.json() == {
         "total_completed": 2,
         "topics": {"Basics": 1, "Strings": 1},
+        "completed_today": 0,
+        "daily_goal": 3,
         "weekly": [
             {"day": "Mon", "count": 0},
             {"day": "Tue", "count": 0},
@@ -472,6 +474,66 @@ def test_exercise_progress_counts_completions_in_current_week_by_day(
         {"day": "Sat", "count": 0},
         {"day": "Sun", "count": 1},
     ]
+    assert response.json()["completed_today"] == 0
+    assert response.json()["daily_goal"] == 3
+
+
+def test_daily_goal_can_be_updated_and_progress_counts_today(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        main,
+        "_now",
+        lambda: datetime(2025, 3, 12, 12),
+    )
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title=f"Today {index}",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 12, 9 + index),
+                )
+                for index in range(2)
+            ]
+            + [
+                Exercise(
+                    user_id=user.id,
+                    title="Yesterday",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 11, 23),
+                )
+            ]
+        )
+        session.commit()
+
+    update = client.put("/auth/daily-goal", json={"daily_goal": 5})
+    assert update.status_code == 200
+    assert update.json() == {"daily_goal": 5}
+
+    progress = client.get("/exercises/progress")
+    assert progress.status_code == 200
+    assert progress.json()["completed_today"] == 2
+    assert progress.json()["daily_goal"] == 5
+
+
+@pytest.mark.parametrize("daily_goal", [0, 51])
+def test_daily_goal_rejects_out_of_range_values(
+    client: TestClient,
+    daily_goal: int,
+) -> None:
+    response = client.put("/auth/daily-goal", json={"daily_goal": daily_goal})
+
+    assert response.status_code == 422
 
 
 def test_topic_cannot_be_completed_beyond_15_exercises(

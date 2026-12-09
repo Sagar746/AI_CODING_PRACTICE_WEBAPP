@@ -50,6 +50,12 @@ class User(Base):
     verification_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )
+    daily_goal: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=3,
+        server_default="3",
+    )
     exercises: Mapped[list["Exercise"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
@@ -143,6 +149,7 @@ def create_database_tables() -> None:
         "verification_expires_at": "DATETIME",
         "verification_attempts": "INTEGER NOT NULL DEFAULT 0",
         "verification_sent_at": "DATETIME",
+        "daily_goal": "INTEGER NOT NULL DEFAULT 3",
     }
 
     with engine.begin() as connection:
