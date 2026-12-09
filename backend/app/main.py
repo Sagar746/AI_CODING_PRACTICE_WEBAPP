@@ -787,6 +787,10 @@ def get_exercise_progress(
             .scalar()
         ) or 0
         daily_goal = user.daily_goal
+        daily_goal_reminder_due = (
+            timedelta(0) < tomorrow_start - now <= timedelta(hours=2)
+            and completed_today < daily_goal
+        )
         completion_dates = {
             completed_at.date()
             for (completed_at,) in session.query(Exercise.completed_at).filter(
@@ -854,6 +858,7 @@ def get_exercise_progress(
             for exercise_id, title, topic, completed_at in recent_submissions
             if completed_at is not None
         ],
+        daily_goal_reminder_due=daily_goal_reminder_due,
         weekly=[
             {"day": day, "count": count}
             for day, count in zip(

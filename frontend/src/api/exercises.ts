@@ -27,6 +27,7 @@ export type ExerciseProgress = {
   completed_today: number
   daily_goal: number
   current_streak: number
+  daily_goal_reminder_due: boolean
   recent_submissions: {
     exercise_id: number
     title: string

@@ -41,6 +41,7 @@ export default function Dashboard() {
   const [dailyGoalDraft, setDailyGoalDraft] = useState(String(activity.dailyGoal))
   const [savingDailyGoal, setSavingDailyGoal] = useState(false)
   const [dailyGoalError, setDailyGoalError] = useState<string | null>(null)
+  const [reminderDismissed, setReminderDismissed] = useState(false)
   const progressData = {
     ...data,
     exercisesPassed: exerciseProgress?.total_completed ?? 0,
@@ -123,6 +124,28 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-8">
+      {exerciseProgress?.daily_goal_reminder_due && !reminderDismissed && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <p>
+            You still have{' '}
+            {Math.max(exerciseProgress.daily_goal - exerciseProgress.completed_today, 0)}{' '}
+            {Math.max(exerciseProgress.daily_goal - exerciseProgress.completed_today, 0) === 1
+              ? 'exercise'
+              : 'exercises'}{' '}
+            left to reach today’s goal. Two hours or less remain in the UTC day.
+          </p>
+          <button
+            type="button"
+            onClick={() => setReminderDismissed(true)}
+            className="shrink-0 font-medium underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {progressError && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
           Could not load exercise progress: {progressError}

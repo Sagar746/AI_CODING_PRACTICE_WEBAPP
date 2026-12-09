@@ -381,6 +381,7 @@ def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
         "daily_goal": 3,
         "current_streak": 0,
         "recent_submissions": [],
+        "daily_goal_reminder_due": False,
         "weekly": [
             {"day": "Mon", "count": 0},
             {"day": "Tue", "count": 0},
@@ -635,6 +636,47 @@ def test_exercise_progress_returns_five_latest_user_submissions(
     ]
     assert recent[0]["topic"] == "Basics"
     assert recent[0]["completed_at"] == "2025-03-12T15:00:00"
+
+
+@pytest.mark.parametrize(
+    ("now", "completed_today", "expected_reminder"),
+    [
+        (datetime(2025, 3, 12, 21, 59), 0, False),
+        (datetime(2025, 3, 12, 22, 0), 0, True),
+        (datetime(2025, 3, 12, 23, 59), 2, True),
+        (datetime(2025, 3, 12, 23, 59), 3, False),
+    ],
+)
+def test_daily_goal_reminder_is_due_only_in_last_two_hours_when_goal_is_incomplete(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    now: datetime,
+    completed_today: int,
+    expected_reminder: bool,
+) -> None:
+    monkeypatch.setattr(main, "_now", lambda: now)
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title=f"Today {index}",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 12, 9 + index),
+                )
+                for index in range(completed_today)
+            ]
+        )
+        session.commit()
+
+    response = client.get("/exercises/progress")
+
+    assert response.status_code == 200
+    assert response.json()["daily_goal_reminder_due"] is expected_reminder
 
 
 @pytest.mark.parametrize("daily_goal", [0, 51])

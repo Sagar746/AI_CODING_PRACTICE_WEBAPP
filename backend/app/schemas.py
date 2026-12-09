@@ -122,6 +122,7 @@ class ExerciseProgressResponse(BaseModel):
     daily_goal: int
     current_streak: int
     recent_submissions: list[RecentExerciseSubmission]
+    daily_goal_reminder_due: bool
 
 
 class DailyGoalUpdate(BaseModel):
