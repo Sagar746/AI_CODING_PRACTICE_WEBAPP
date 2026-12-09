@@ -786,6 +786,14 @@ def get_exercise_progress(
             .scalar()
         ) or 0
         daily_goal = user.daily_goal
+        completion_dates = {
+            completed_at.date()
+            for (completed_at,) in session.query(Exercise.completed_at).filter(
+                Exercise.user_id == current_user.id,
+                Exercise.is_completed.is_(True),
+                Exercise.completed_at.is_not(None),
+            )
+        }
         weekday_counts = (
             session.query(
                 func.strftime("%w", Exercise.completed_at),
@@ -805,12 +813,20 @@ def get_exercise_progress(
     weekly_counts = [0] * 7
     for weekday, count in weekday_counts:
         weekly_counts[(int(weekday) + 6) % 7] = count
+    streak_date = today_start.date()
+    if streak_date not in completion_dates:
+        streak_date -= timedelta(days=1)
+    current_streak = 0
+    while streak_date in completion_dates:
+        current_streak += 1
+        streak_date -= timedelta(days=1)
 
     return ExerciseProgressResponse(
         total_completed=sum(topics.values()),
         topics=topics,
         completed_today=completed_today,
         daily_goal=daily_goal,
+        current_streak=current_streak,
         weekly=[
             {"day": day, "count": count}
             for day, count in zip(

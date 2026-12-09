@@ -379,6 +379,7 @@ def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
         "topics": {"Basics": 1, "Strings": 1},
         "completed_today": 0,
         "daily_goal": 3,
+        "current_streak": 0,
         "weekly": [
             {"day": "Mon", "count": 0},
             {"day": "Tue", "count": 0},
@@ -476,6 +477,7 @@ def test_exercise_progress_counts_completions_in_current_week_by_day(
     ]
     assert response.json()["completed_today"] == 0
     assert response.json()["daily_goal"] == 3
+    assert response.json()["current_streak"] == 0
 
 
 def test_daily_goal_can_be_updated_and_progress_counts_today(
@@ -524,6 +526,51 @@ def test_daily_goal_can_be_updated_and_progress_counts_today(
     assert progress.status_code == 200
     assert progress.json()["completed_today"] == 2
     assert progress.json()["daily_goal"] == 5
+    assert progress.json()["current_streak"] == 2
+
+
+@pytest.mark.parametrize(
+    ("completion_dates", "expected_streak"),
+    [
+        (["2025-03-10", "2025-03-11"], 2),
+        (["2025-03-11", "2025-03-12"], 2),
+        (["2025-03-10", "2025-03-12"], 1),
+        (["2025-03-08", "2025-03-09", "2025-03-10"], 0),
+    ],
+)
+def test_current_streak_counts_consecutive_active_days(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    completion_dates: list[str],
+    expected_streak: int,
+) -> None:
+    monkeypatch.setattr(
+        main,
+        "_now",
+        lambda: datetime(2025, 3, 12, 12),
+    )
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title=f"Completed {day}",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime.fromisoformat(f"{day}T09:00:00"),
+                )
+                for day in completion_dates
+            ]
+        )
+        session.commit()
+
+    response = client.get("/exercises/progress")
+
+    assert response.status_code == 200
+    assert response.json()["current_streak"] == expected_streak
 
 
 @pytest.mark.parametrize("daily_goal", [0, 51])

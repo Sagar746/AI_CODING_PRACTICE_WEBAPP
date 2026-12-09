@@ -44,6 +44,7 @@ export default function Dashboard() {
   const progressData = {
     ...data,
     exercisesPassed: exerciseProgress?.total_completed ?? 0,
+    streakDays: exerciseProgress?.current_streak ?? data.streakDays,
     weekly: exerciseProgress?.weekly ?? data.weekly,
     levels: data.levels.map((level) => ({
       ...level,

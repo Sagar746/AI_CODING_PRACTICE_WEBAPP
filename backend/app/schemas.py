@@ -113,6 +113,7 @@ class ExerciseProgressResponse(BaseModel):
     weekly: list[ExerciseActivityDay]
     completed_today: int
     daily_goal: int
+    current_streak: int
 
 
 class DailyGoalUpdate(BaseModel):

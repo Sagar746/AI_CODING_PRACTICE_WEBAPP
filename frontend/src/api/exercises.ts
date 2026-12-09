@@ -26,6 +26,7 @@ export type ExerciseProgress = {
   weekly: { day: string; count: number }[]
   completed_today: number
   daily_goal: number
+  current_streak: number
 }
 
 export const EXERCISES_PER_TOPIC = 15
