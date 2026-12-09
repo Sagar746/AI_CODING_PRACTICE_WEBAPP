@@ -225,10 +225,23 @@ def _send_with_smtp(email: str, code: str) -> bool:
     message.set_content(text)
     message.add_alternative(html, subtype="html")
 
-    with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587")), timeout=15) as server:
-        server.starttls()
-        server.login(username, password)
-        server.send_message(message)
+    import ssl
+    import certifi
+
+    port = int(os.getenv("SMTP_PORT", "587"))
+    context = ssl.create_default_context(cafile=certifi.where())
+
+    if port == 465:
+        with smtplib.SMTP_SSL(
+            host, port, timeout=30, context=context
+        ) as server:
+            server.login(username, password)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=30) as server:
+            server.starttls(context=context)
+            server.login(username, password)
+            server.send_message(message)
     return True
 
 
@@ -276,7 +289,7 @@ def _deliver_verification_code(email: str, code: str) -> str | None:
     try:
         sent = _send_verification_email(email, code)
     except (OSError, ResendError) as error:
-        logger.exception("Unable to send the verification email through Resend.")
+        logger.exception("Unable to send the verification email.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Unable to send the verification email.",
