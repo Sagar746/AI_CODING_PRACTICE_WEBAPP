@@ -180,7 +180,7 @@ def _get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             )
         user = session.get(User, user_id_value)
-        if user is None or not user.is_verified:
+        if user is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or expired token.",
@@ -288,7 +288,7 @@ def _deliver_or_reset_cooldown(email: str, code: str) -> str | None:
 def _deliver_verification_code(email: str, code: str) -> str | None:
     try:
         sent = _send_verification_email(email, code)
-    except (OSError, ResendError) as error:
+    except (OSError, smtplib.SMTPException, ResendError) as error:
         logger.exception("Unable to send the verification email.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -317,6 +317,13 @@ def register_user(user_data: UserCreate):
     username = user_data.username.strip()
     if not username:
         raise HTTPException(status_code=422, detail="Username is required.")
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    if len(user_data.password) < 6:
+        raise HTTPException(
+            status_code=422,
+            detail="Password must be at least 6 characters.",
+        )
 
     with Session(engine) as session:
         user = session.query(User).filter(User.email == email).first()
@@ -328,26 +335,22 @@ def register_user(user_data: UserCreate):
         if user is None:
             user = User(email=email)
             session.add(user)
-        else:
-            wait = _cooldown_remaining(user)
-            if wait > 0:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=f"Please wait {wait} seconds before requesting a new code.",
-                )
 
         user.username = username
         user.password = bcrypt.hashpw(
             user_data.password.encode("utf-8"), bcrypt.gensalt()
         ).decode("utf-8")
         user.confirm_password = None
-        user.is_verified = False
-        code = _create_verification_code(user)
+        user.is_verified = True
+        user.verification_token_hash = None
+        user.verification_expires_at = None
+        user.verification_attempts = 0
+        user.verification_sent_at = None
         session.commit()
 
     return RegisterResponse(
-        message="We sent a 6-digit verification code to your email.",
-        verification_code=_deliver_or_reset_cooldown(email, code),
+        message="Account created successfully.",
+        verification_code=None,
     )
 
 
@@ -438,12 +441,6 @@ def login_user(credentials: UserLogin):
                 detail="Invalid email or password.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        if not user.is_verified:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Verify your email before logging in.",
-            )
-
         access_token = _create_access_token(user)
         user_response = UserResponse.model_validate(user)
 

@@ -1,4 +1,3 @@
-import { isAxiosError } from 'axios'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
@@ -21,7 +20,6 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
-  const [needsVerification, setNeedsVerification] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   // Already logged in, or just logged in: go to the dashboard.
@@ -43,7 +41,6 @@ export default function Login() {
     const found = validate()
     setErrors(found)
     setFormError('')
-    setNeedsVerification(false)
     if (Object.keys(found).length > 0) return
 
     setSubmitting(true)
@@ -51,7 +48,6 @@ export default function Login() {
       await signIn(form.email.trim(), form.password)
     } catch (error) {
       setFormError(getErrorMessage(error))
-      setNeedsVerification(isAxiosError(error) && error.response?.status === 403)
     } finally {
       setSubmitting(false)
     }
@@ -85,14 +81,6 @@ export default function Login() {
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
             {formError}
           </p>
-        )}
-        {needsVerification && (
-          <Link
-            to={`/verify-email?email=${encodeURIComponent(form.email.trim().toLowerCase())}`}
-            className={`self-start ${linkButton}`}
-          >
-            Enter verification code
-          </Link>
         )}
         <button type="submit" disabled={submitting} className={`${submitButton} disabled:opacity-60`}>
           {submitting ? 'Logging in...' : 'Log in'}

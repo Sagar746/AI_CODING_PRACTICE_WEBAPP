@@ -26,7 +26,9 @@ export default function Register() {
   function validate(): Errors {
     const found: Errors = {}
     if (!form.name.trim()) found.name = 'Enter your full name.'
-    if (!/^[^\s@]+@gmail\.com$/i.test(form.email)) found.email = 'Enter a valid Gmail address.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      found.email = 'Enter a valid email address.'
+    }
     if (form.password.length < 6) found.password = 'Password must be at least 6 characters.'
     if (form.confirm !== form.password) found.confirm = 'Passwords do not match.'
     return found
@@ -41,20 +43,13 @@ export default function Register() {
 
     setSubmitting(true)
     try {
-      const data = await registerUser({
+      await registerUser({
         username: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
         confirm_password: form.confirm,
       })
-      // Next step: the user types the 6-digit code from the email.
-      navigate('/verify-email', {
-        state: {
-          email: form.email.trim().toLowerCase(),
-          devCode: data.verification_code,
-          justSent: true,
-        },
-      })
+      navigate('/login')
     } catch (error) {
       setFormError(getErrorMessage(error))
     } finally {
@@ -65,7 +60,7 @@ export default function Register() {
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="Register with your Gmail address. Your dashboard tracks your own progress."
+      subtitle="Create an account and start tracking your Python learning progress."
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Field
@@ -77,11 +72,11 @@ export default function Register() {
           onChange={handleChange}
         />
         <Field
-          label="Gmail address"
+          label="Email address"
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="name@gmail.com"
+          placeholder="name@example.com"
           value={form.email}
           error={errors.email}
           onChange={handleChange}

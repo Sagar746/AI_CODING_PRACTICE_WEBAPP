@@ -13,7 +13,6 @@ import PracticePage from './pages/PracticePage'
 import Account from './pages/Account'
 import Login from './pages/Login'
 import Register from './pages/Register'
-import VerifyEmail from './pages/VerifyEmail'
 
 import { Route, Routes } from 'react-router-dom'
 import Footer from './components/Footer'
@@ -26,8 +25,6 @@ function App() {
         <Route path="/" element={<PyPathHome />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
-
         <Route element={<LearnerLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/practice" element={<PracticePage />} />
