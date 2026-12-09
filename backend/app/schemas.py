@@ -107,6 +107,13 @@ class ExerciseActivityDay(BaseModel):
     count: int
 
 
+class RecentExerciseSubmission(BaseModel):
+    exercise_id: int
+    title: str
+    topic: str
+    completed_at: datetime
+
+
 class ExerciseProgressResponse(BaseModel):
     total_completed: int
     topics: dict[str, int]
@@ -114,6 +121,7 @@ class ExerciseProgressResponse(BaseModel):
     completed_today: int
     daily_goal: int
     current_streak: int
+    recent_submissions: list[RecentExerciseSubmission]
 
 
 class DailyGoalUpdate(BaseModel):

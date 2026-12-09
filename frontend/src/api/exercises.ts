@@ -27,6 +27,12 @@ export type ExerciseProgress = {
   completed_today: number
   daily_goal: number
   current_streak: number
+  recent_submissions: {
+    exercise_id: number
+    title: string
+    topic: string
+    completed_at: string
+  }[]
 }
 
 export const EXERCISES_PER_TOPIC = 15

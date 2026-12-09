@@ -380,6 +380,7 @@ def test_exercise_progress_counts_completed_exercises_by_topic_and_user(
         "completed_today": 0,
         "daily_goal": 3,
         "current_streak": 0,
+        "recent_submissions": [],
         "weekly": [
             {"day": "Mon", "count": 0},
             {"day": "Tue", "count": 0},
@@ -571,6 +572,69 @@ def test_current_streak_counts_consecutive_active_days(
 
     assert response.status_code == 200
     assert response.json()["current_streak"] == expected_streak
+
+
+def test_exercise_progress_returns_five_latest_user_submissions(
+    client: TestClient,
+) -> None:
+    with Session(main.engine) as session:
+        user = session.query(User).filter(User.email == "tester@example.com").one()
+        other_user = User(
+            username="other",
+            email="other@example.com",
+            is_verified=True,
+        )
+        session.add(other_user)
+        session.flush()
+        session.add_all(
+            [
+                Exercise(
+                    user_id=user.id,
+                    title=f"Exercise {index}",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 12, 9 + index),
+                )
+                for index in range(7)
+            ]
+            + [
+                Exercise(
+                    user_id=user.id,
+                    title="Unfinished exercise",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    completed_at=datetime(2025, 3, 12, 23),
+                ),
+                Exercise(
+                    user_id=other_user.id,
+                    title="Another user's exercise",
+                    topic="Basics",
+                    difficulty="easy",
+                    question="Question",
+                    is_completed=True,
+                    completed_at=datetime(2025, 3, 12, 23),
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get("/exercises/progress")
+
+    assert response.status_code == 200
+    recent = response.json()["recent_submissions"]
+    assert len(recent) == 5
+    assert [item["title"] for item in recent] == [
+        "Exercise 6",
+        "Exercise 5",
+        "Exercise 4",
+        "Exercise 3",
+        "Exercise 2",
+    ]
+    assert recent[0]["topic"] == "Basics"
+    assert recent[0]["completed_at"] == "2025-03-12T15:00:00"
 
 
 @pytest.mark.parametrize("daily_goal", [0, 51])

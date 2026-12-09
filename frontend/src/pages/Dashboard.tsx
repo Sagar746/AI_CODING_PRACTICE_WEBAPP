@@ -6,7 +6,7 @@ import { mockProgress as data } from '../data/mockProgress'
 import { levelPercent, levelStatus, masteryCaption, summarize } from '../utils/progress'
 import { useAuth } from '../auth/useAuth'
 import { activity } from '../data/mockActivity'
-import { goalProgress, submissionText } from '../utils/activity'
+import { goalProgress } from '../utils/activity'
 import {
   getExerciseProgress,
   updateDailyGoal,
@@ -336,13 +336,21 @@ export default function Dashboard() {
 
           <section className={card}>
             <h2 className="text-xl font-semibold">Recent submissions</h2>
-            {activity.recentSubmissions.length === 0 ? (
+            {exerciseProgress === null ? (
+              <p className="mt-3 text-sm text-muted">Loading recent submissions...</p>
+            ) : exerciseProgress.recent_submissions.length === 0 ? (
               <p className="mt-3 text-sm text-muted">No submissions yet. Solve your first challenge to see it here.</p>
             ) : (
               <ul className="mt-3 divide-y divide-line">
-                {activity.recentSubmissions.slice(0, 5).map((item) => (
-                  <li key={item.id} className="py-3">
-                    {submissionText(item)}
+                {exerciseProgress.recent_submissions.map((item) => (
+                  <li key={item.exercise_id} className="py-3">
+                    <div className="font-medium">{item.title}</div>
+                    <div className="mt-1 flex justify-between gap-3 text-sm text-muted">
+                      <span>{item.topic}</span>
+                      <time dateTime={item.completed_at}>
+                        {new Date(item.completed_at).toLocaleString()}
+                      </time>
+                    </div>
                   </li>
                 ))}
               </ul>

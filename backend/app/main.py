@@ -37,6 +37,7 @@ from app.schemas import (
     LoginResponse,
     LogoutResponse,
     RegisterResponse,
+    RecentExerciseSubmission,
     UserCreate,
     UserLogin,
     UserResponse,
@@ -808,6 +809,22 @@ def get_exercise_progress(
             .group_by(func.strftime("%w", Exercise.completed_at))
             .all()
         )
+        recent_submissions = (
+            session.query(
+                Exercise.id,
+                Exercise.title,
+                Exercise.topic,
+                Exercise.completed_at,
+            )
+            .filter(
+                Exercise.user_id == current_user.id,
+                Exercise.is_completed.is_(True),
+                Exercise.completed_at.is_not(None),
+            )
+            .order_by(Exercise.completed_at.desc(), Exercise.id.desc())
+            .limit(5)
+            .all()
+        )
 
     topics = {topic: count for topic, count in topic_counts}
     weekly_counts = [0] * 7
@@ -827,6 +844,16 @@ def get_exercise_progress(
         completed_today=completed_today,
         daily_goal=daily_goal,
         current_streak=current_streak,
+        recent_submissions=[
+            RecentExerciseSubmission(
+                exercise_id=exercise_id,
+                title=title,
+                topic=topic,
+                completed_at=completed_at,
+            )
+            for exercise_id, title, topic, completed_at in recent_submissions
+            if completed_at is not None
+        ],
         weekly=[
             {"day": day, "count": count}
             for day, count in zip(
